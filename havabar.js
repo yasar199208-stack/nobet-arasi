@@ -28,26 +28,23 @@ st.textContent =
   ".hb-chip.warn{border-color:#ff8a3d}" +
   ".hb-chip:active{transform:scale(.93)}" +
   "@media (max-width:380px){.hb-chip{padding:0 6px;font-size:14px;gap:2px}.hb-chip i{font-size:15px}}" +
-  // Ana ekran şeridi
-  ".hb-strip{position:relative;display:flex;align-items:center;gap:12px;margin:10px 10px 2px;padding:12px 14px;border-radius:18px;color:#fff;cursor:pointer;overflow:hidden;border:0;width:calc(100% - 20px);box-sizing:border-box;text-align:left;font:inherit;box-shadow:0 6px 18px rgba(0,0,0,.25)}" +
+  // Ana ekran şeridi (tek satır, ince)
+  ".hb-strip{display:flex;align-items:center;gap:9px;margin:8px 10px 2px;padding:8px 12px;min-height:46px;border-radius:14px;color:#fff;cursor:pointer;border:0;width:calc(100% - 20px);box-sizing:border-box;text-align:left;font:inherit;box-shadow:0 3px 10px rgba(0,0,0,.18)}" +
   ".hb-strip:active{transform:scale(.985)}" +
-  ".hb-strip:after{content:'';position:absolute;right:-30px;top:-40px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.08)}" +
-  ".hb-strip.clear{background:linear-gradient(135deg,#2f80ed,#56ccf2)}" +
-  ".hb-strip.night{background:linear-gradient(135deg,#141e46,#3a4a8c)}" +
-  ".hb-strip.cloud{background:linear-gradient(135deg,#3b4a5e,#6b7d93)}" +
-  ".hb-strip.rain{background:linear-gradient(135deg,#1f3b5a,#3f6f97)}" +
-  ".hb-strip.snow{background:linear-gradient(135deg,#5b7da3,#a9c3dd)}" +
-  ".hb-strip.storm{background:linear-gradient(135deg,#2b1b4a,#5b3f8c)}" +
-  ".hb-strip.fog{background:linear-gradient(135deg,#4b5563,#8a96a8)}" +
-  ".hb-strip.none{background:rgba(127,150,180,.12);color:var(--text,#eee);box-shadow:none;border:1px dashed var(--line,#333)}" +
-  ".hb-ic{flex:none;font-size:40px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}" +
-  ".hb-mid{flex:1;min-width:0;position:relative;z-index:1}" +
-  ".hb-t{display:flex;align-items:baseline;gap:8px}" +
-  ".hb-t b{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}" +
-  ".hb-t span{font-size:14px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-  ".hb-s{font-size:12.5px;opacity:.85;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-  ".hb-w{flex:none;position:relative;z-index:1;max-width:44%;font-size:12.5px;font-weight:700;line-height:1.3;padding:6px 9px;border-radius:12px;background:rgba(0,0,0,.22);text-align:center}" +
-  ".hb-go{flex:none;font-size:22px;opacity:.7;position:relative;z-index:1}";
+  ".hb-strip.clear{background:linear-gradient(90deg,#2f80ed,#56ccf2)}" +
+  ".hb-strip.night{background:linear-gradient(90deg,#1b2656,#3a4a8c)}" +
+  ".hb-strip.cloud{background:linear-gradient(90deg,#3b4a5e,#62738a)}" +
+  ".hb-strip.rain{background:linear-gradient(90deg,#1f3b5a,#3a6890)}" +
+  ".hb-strip.snow{background:linear-gradient(90deg,#55779c,#94b2d1)}" +
+  ".hb-strip.storm{background:linear-gradient(90deg,#2b1b4a,#5b3f8c)}" +
+  ".hb-strip.fog{background:linear-gradient(90deg,#4b5563,#7d8a9c)}" +
+  ".hb-strip.none{background:rgba(127,150,180,.10);color:var(--text,#eee);box-shadow:none;border:1px dashed var(--line,#333)}" +
+  ".hb-ic{flex:none;font-size:24px;line-height:1}" +
+  ".hb-mid{flex:1;min-width:0;display:flex;align-items:baseline;gap:7px;white-space:nowrap;overflow:hidden}" +
+  ".hb-mid b{flex:none;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}" +
+  ".hb-mid span{min-width:0;font-size:13.5px;opacity:.9;overflow:hidden;text-overflow:ellipsis}" +
+  ".hb-w{flex:none;max-width:46%;font-size:12.5px;font-weight:700;padding:5px 9px;border-radius:10px;background:rgba(0,0,0,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".hb-go{flex:none;font-size:20px;opacity:.6}";
 document.head.appendChild(st);
 
 function place() { const y = ld(YK, null); return y && y.lat != null ? y : null; }
@@ -130,18 +127,16 @@ function draw() {
     if (!cur) {
       strip.className = "hb-strip none";
       strip.appendChild(E("span", "hb-ic", "🌦️"));
-      const m = E("div", "hb-mid");
-      m.appendChild(E("div", "", y ? "Hava durumu yükleniyor…" : "Nöbet havasını burada gör"));
-      m.appendChild(E("div", "hb-s", y ? "İnternet bağlantısı bekleniyor" : "Konumunu seçmek için dokun"));
+      const m = E("div", "hb-mid"); m.appendChild(E("span", "", y ? "Hava durumu yükleniyor…" : "Nöbet havası için konumunu seç"));
       strip.appendChild(m); strip.appendChild(E("span", "hb-go", "›"));
       return;
     }
     strip.className = "hb-strip " + w[2];
+    strip.title = (y.n || "") + " · " + w[1] + " · hissedilen " + Math.round(cur.apparent_temperature) + "°";
     strip.appendChild(E("span", "hb-ic", w[0]));
     const m = E("div", "hb-mid");
-    const t = E("div", "hb-t"); t.appendChild(E("b", "", Math.round(cur.temperature_2m) + "°")); t.appendChild(E("span", "", w[1]));
-    m.appendChild(t);
-    m.appendChild(E("div", "hb-s", "📍 " + (y.n || "Konum") + " · his " + Math.round(cur.apparent_temperature) + "° · 💨 " + Math.round(cur.wind_speed_10m) + " km/sa" + (stale ? " · eski bilgi" : "")));
+    m.appendChild(E("b", "", Math.round(cur.temperature_2m) + "°"));
+    m.appendChild(E("span", "", w[1] + " · his " + Math.round(cur.apparent_temperature) + "° · " + (y.n || "") + (stale ? " · eski" : "")));
     strip.appendChild(m);
     if (wr) strip.appendChild(E("span", "hb-w", wr[0])); else strip.appendChild(E("span", "hb-go", "›"));
   }
