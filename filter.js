@@ -28,6 +28,10 @@ import("./baglanti.js?v=1").catch(() => {});
 import("./araclar.js?v=1").catch(() => {});
 import("./defter.js?v=1").catch(() => {});
 import("./devriye.js?v=1").catch(() => {});
+import("./hava.js?v=1").catch(() => {});
+import("./gece.js?v=1").catch(() => {});
+import("./rapor.js?v=1").catch(() => {});
+import("./kilit.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
