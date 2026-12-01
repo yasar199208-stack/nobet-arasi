@@ -33,6 +33,9 @@ import("./gece.js?v=1").catch(() => {});
 import("./rapor.js?v=1").catch(() => {});
 import("./kilit.js?v=1").catch(() => {});
 import("./belge.js?v=1").catch(() => {});
+import("./sinav.js?v=1").catch(() => {});
+import("./uyku.js?v=1").catch(() => {});
+import("./su.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
