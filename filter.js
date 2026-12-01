@@ -23,6 +23,8 @@ import("./vardiya15.js?v=1").catch(() => {});
 import("./davet.js?v=1").catch(() => {});
 import("./kaydir.js?v=1").catch(() => {});
 import("./boyut.js?v=1").catch(() => {});
+import("./hizli.js?v=1").catch(() => {});
+import("./baglanti.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
