@@ -136,7 +136,7 @@ function draw() {
     strip.appendChild(E("span", "hb-ic", w[0]));
     const m = E("div", "hb-mid");
     m.appendChild(E("b", "", Math.round(cur.temperature_2m) + "°"));
-    m.appendChild(E("span", "", w[1] + " · his " + Math.round(cur.apparent_temperature) + "° · " + (y.n || "") + (stale ? " · eski" : "")));
+    m.appendChild(E("span", "", w[1] + " · his " + Math.round(cur.apparent_temperature) + "°" + (stale ? " · eski" : "")));
     strip.appendChild(m);
     if (wr) strip.appendChild(E("span", "hb-w", wr[0])); else strip.appendChild(E("span", "hb-go", "›"));
   }
