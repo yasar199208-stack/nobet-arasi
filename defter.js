@@ -1,6 +1,7 @@
 // 📝 Nöbet defteri ve 🤝 Devir teslim (🧰 Nöbet araçları içinde).
 // Defter: nöbetteki olayları saatiyle not al, günü WhatsApp'tan gönder. Devir teslim: kontrol listesini doldur, devralana gönder.
-// Her şey yalnızca bu telefonda saklanır (na_defter_v1, na_devir_v1).
+// Notlara fotoğraf eklenebilir (en fazla 3); fotoğraflar küçültülüp telefonun içindeki veritabanında (IndexedDB) saklanır.
+// Her şey yalnızca bu telefonda saklanır (na_defter_v1, na_devir_v1, na_foto).
 const DK = "na_defter_v1", VK = "na_devir_v1";
 const MON = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const DL = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
@@ -12,15 +13,71 @@ const dayName = (d) => d.getDate() + " " + MON[d.getMonth()] + " " + d.getFullYe
 const ld = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
+/* ---------- 📷 Fotoğraf deposu (IndexedDB) ---------- */
+let dbp = null;
+function fdb() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open("na_foto", 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore("p"); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+  return dbp;
+}
+async function fput(id, blob) { const d = await fdb(); return new Promise((res, rej) => { const t = d.transaction("p", "readwrite"); t.objectStore("p").put(blob, id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+async function fget(id) { const d = await fdb(); return new Promise((res) => { const q = d.transaction("p").objectStore("p").get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }
+async function fdel(ids) { if (!ids || !ids.length) return; try { const d = await fdb(); const t = d.transaction("p", "readwrite"); ids.forEach((i) => t.objectStore("p").delete(i)); } catch (e) {} }
+// Fotoğrafı en fazla 1280 piksele küçült, JPEG yap
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      c.toBlob((b) => (b ? res(b) : rej(new Error("x"))), "image/jpeg", 0.72);
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("x")); };
+    im.src = u;
+  });
+}
+const urls = {};
+async function furl(id) { if (urls[id]) return urls[id]; const b = await fget(id); if (!b) return ""; urls[id] = URL.createObjectURL(b); return urls[id]; }
+function viewPhoto(src) {
+  const E = window.NA_UI.E;
+  const ov = E("div", "position:fixed;inset:0;z-index:100070;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:10px");
+  const im = E("img", "max-width:100%;max-height:100%;object-fit:contain;border-radius:8px"); im.src = src; im.alt = "Fotoğraf";
+  ov.appendChild(im); ov.onclick = () => ov.remove();
+  document.body.appendChild(ov);
+}
+// Günün notlarını fotoğraflarıyla paylaş (telefon destekliyorsa); yoksa yalnızca yazı WhatsApp'a gider
+async function shareDay(text, list) {
+  const U = window.NA_UI;
+  const ids = []; list.forEach((n) => (n.ph || []).forEach((i) => ids.push(i)));
+  if (ids.length && navigator.canShare) {
+    try {
+      const files = [];
+      for (let i = 0; i < ids.length && files.length < 10; i++) { const b = await fget(ids[i]); if (b) files.push(new File([b], "nobet-" + (i + 1) + ".jpg", { type: "image/jpeg" })); }
+      if (files.length && navigator.canShare({ files: files, text: text })) { await navigator.share({ files: files, text: text, title: "Nöbet defteri" }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    U.toast("Bu telefonda fotoğraflar birlikte gönderilemiyor; yazı gidiyor, fotoğrafları ayrıca ekle.");
+  }
+  U.wa(text);
+}
+
 /* ---------- 📝 Nöbet defteri ---------- */
 function notes() { const a = ld(DK, []); return Array.isArray(a) ? a.filter((n) => n && n.t && n.at) : []; }
 function saveNotes(a) { a.sort((x, y) => y.at - x.at); return sv(DK, a.slice(0, 800)); }
 // Başka araçlar (Devriye) deftere yazabilsin
-window.NA_DEFTER_ADD = (text, at) => { const a = notes(); a.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: at || Date.now(), t: String(text).slice(0, 500) }); saveNotes(a); };
+window.NA_DEFTER_ADD = (text, at, ph) => { const a = notes(); const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: at || Date.now(), t: String(text).slice(0, 500) }; if (ph && ph.length) n.ph = ph.slice(0, 3); a.push(n); saveNotes(a); };
 
 function dayText(k, list) {
   const d = new Date(list[0].at);
-  const rows = list.slice().sort((a, b) => a.at - b.at).map((n) => hm(new Date(n.at)) + "  " + n.t);
+  const rows = list.slice().sort((a, b) => a.at - b.at).map((n) => hm(new Date(n.at)) + "  " + n.t + (n.ph && n.ph.length ? " 📷" + n.ph.length : ""));
   const who = window.NA_UI.nick();
   return "📝 Nöbet defteri" + (who ? " – " + who : "") + "\n" + dayName(d) + "\n\n" + rows.join("\n");
 }
@@ -52,18 +109,48 @@ function openDefter() {
     ch.appendChild(c);
   });
   card.appendChild(ch);
+  // 📷 Fotoğraf ekle (en fazla 3)
+  let pend = [];
+  const pr = E("div", "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"); card.appendChild(pr);
+  const fi = E("input"); fi.type = "file"; fi.accept = "image/*"; fi.multiple = true; fi.style.display = "none"; card.appendChild(fi);
+  const pb = E("button", U.BS + ";width:100%;margin-bottom:8px", "📷 Fotoğraf ekle"); pb.type = "button";
+  pb.onclick = () => { if (pend.length >= 3) { U.toast("Bir nota en fazla 3 fotoğraf eklenir."); return; } fi.click(); };
+  card.appendChild(pb);
+  const drawPend = () => {
+    pr.textContent = "";
+    pend.forEach((p, i) => {
+      const w = E("div", "position:relative;width:72px;height:72px");
+      const im = E("img", "width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#333)"); im.src = p.u; im.alt = "";
+      const x = E("button", "position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#e74c3c;color:#fff;font-size:12px;cursor:pointer;padding:0", "✕"); x.type = "button";
+      x.onclick = () => { URL.revokeObjectURL(p.u); pend.splice(i, 1); drawPend(); };
+      w.appendChild(im); w.appendChild(x); pr.appendChild(w);
+    });
+    pb.textContent = pend.length ? "📷 Fotoğraf ekle (" + pend.length + "/3)" : "📷 Fotoğraf ekle";
+  };
+  fi.onchange = async () => {
+    const fs = Array.from(fi.files || []).slice(0, 3 - pend.length); fi.value = "";
+    for (const f of fs) { try { const b = await shrink(f); pend.push({ b: b, u: URL.createObjectURL(b) }); } catch (e) { U.toast("Fotoğraf açılamadı."); } }
+    drawPend();
+  };
   const add = E("button", U.BS + ";width:100%;font-size:16px;padding:12px", "➕ Deftere yaz"); add.type = "button"; add.className = "na-pri";
   card.appendChild(add);
 
   const listBox = E("div"); b.appendChild(listBox);
 
-  add.onclick = () => {
-    const t = ta.value.replace(/\s+$/g, "").trim();
+  add.onclick = async () => {
+    let t = ta.value.replace(/\s+$/g, "").trim();
+    if (!t && pend.length) t = "📷 Fotoğraf";
     if (!t) { ta.focus(); return; }
+    const ids = [];
+    for (const p of pend) {
+      const id = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      try { await fput(id, p.b); ids.push(id); urls[id] = p.u; } catch (e) { U.toast("Fotoğraf kaydedilemedi (telefon hafızası dolu olabilir)."); }
+    }
+    pend = []; drawPend();
     const now = new Date(), m = /^(\d{1,2}):(\d{2})$/.exec(ti.value || "");
     let d = new Date(now);
     if (m) { d.setHours(+m[1], +m[2], 0, 0); if (d - now > 3600000) d = new Date(d.getTime() - 86400000); }
-    window.NA_DEFTER_ADD(t, d.getTime());
+    window.NA_DEFTER_ADD(t, d.getTime(), ids);
     ta.value = ""; ti.value = hm(new Date());
     U.toast("Deftere yazıldı.");
     draw();
@@ -80,21 +167,32 @@ function openDefter() {
       const hd = E("div"); hd.className = "na-row"; hd.style.cssText = "margin:18px 0 8px;justify-content:space-between";
       hd.appendChild(E("b", "font-size:15px", dayName(new Date(g[0].at))));
       const sb = E("button", U.BS + ";padding:7px 12px;font-size:14px", "💬 Gönder"); sb.type = "button"; sb.className = "na-wa";
-      sb.onclick = () => U.wa(dayText(k, g));
+      sb.onclick = () => shareDay(dayText(k, g), g);
       hd.appendChild(sb);
       listBox.appendChild(hd);
       g.slice().sort((x, y) => y.at - x.at).forEach((n) => {
         const r = E("div"); r.className = "na-card"; r.style.cssText = "display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;padding:10px 12px";
         r.appendChild(E("b", "flex:none;font-size:14px;color:var(--lamp,#f0c24b);padding-top:1px", hm(new Date(n.at))));
-        r.appendChild(E("div", "flex:1;min-width:0;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere", n.t));
+        const tx = E("div", "flex:1;min-width:0");
+        tx.appendChild(E("div", "font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere", n.t));
+        if (n.ph && n.ph.length) {
+          const th = E("div", "display:flex;gap:6px;margin-top:8px;flex-wrap:wrap");
+          n.ph.forEach((id) => {
+            const im = E("img", "width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#333);cursor:pointer;background:rgba(127,150,180,.15)"); im.alt = "Fotoğraf";
+            furl(id).then((u) => { if (u) { im.src = u; im.onclick = () => viewPhoto(u); } else im.title = "Fotoğraf bulunamadı"; });
+            th.appendChild(im);
+          });
+          tx.appendChild(th);
+        }
+        r.appendChild(tx);
         const del = E("button", "flex:none;border:0;background:transparent;color:inherit;font-size:16px;cursor:pointer;padding:2px 4px", "🗑️"); del.type = "button"; del.title = "Sil";
-        del.onclick = () => { if (!confirm("Bu not silinsin mi?")) return; saveNotes(notes().filter((x) => x.id !== n.id)); draw(); };
+        del.onclick = () => { if (!confirm("Bu not silinsin mi?")) return; fdel(n.ph); saveNotes(notes().filter((x) => x.id !== n.id)); draw(); };
         r.appendChild(del);
         listBox.appendChild(r);
       });
     });
     const clr = E("button", "display:block;margin:18px auto 0;border:0;background:transparent;color:var(--mute,#8da0b6);text-decoration:underline;font-size:13px;cursor:pointer", "30 günden eski notları sil"); clr.type = "button";
-    clr.onclick = () => { const lim = Date.now() - 30 * 86400000; const a2 = notes(); const k2 = a2.filter((n) => n.at >= lim); if (k2.length === a2.length) { U.toast("30 günden eski not yok."); return; } if (confirm((a2.length - k2.length) + " eski not silinsin mi?")) { saveNotes(k2); draw(); } };
+    clr.onclick = () => { const lim = Date.now() - 30 * 86400000; const a2 = notes(); const k2 = a2.filter((n) => n.at >= lim); if (k2.length === a2.length) { U.toast("30 günden eski not yok."); return; } if (confirm((a2.length - k2.length) + " eski not (fotoğraflarıyla) silinsin mi?")) { a2.filter((n) => n.at < lim).forEach((n) => fdel(n.ph)); saveNotes(k2); draw(); } };
     listBox.appendChild(clr);
   }
   draw();
