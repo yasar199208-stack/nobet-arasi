@@ -38,7 +38,7 @@ import("./uyku.js?v=1").catch(() => {});
 import("./su.js?v=1").catch(() => {});
 import("./yedek.js?v=1").catch(() => {});
 import("./ziyaret.js?v=1").catch(() => {});
-import("./havabar.js?v=1").catch(() => {});
+import("./havabar.js?v=2").catch(() => {});
 import("./menuduzen.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
