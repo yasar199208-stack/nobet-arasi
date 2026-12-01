@@ -19,6 +19,7 @@ import("./kidem.js?v=1").catch(() => {});
 import("./bilgi.js?v=1").catch(() => {});
 import("./sesoda.js?v=4").catch(() => {});
 import("./duzen.js?v=6").catch(() => {});
+import("./vardiya15.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
