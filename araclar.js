@@ -1,4 +1,4 @@
-// 🧰 Nöbet araçları: ☰ menüde tek düğme, içinde araç kartları (Nöbet defteri, Devir teslim, Devriye, Fener, Sessiz saatler).
+// 🧰 Nöbet araçları: ☰ menüde tek düğme, içinde gruplara ayrılmış araç kartları; kullanılmayanlar gizlenebilir.
 // Araçlar ayrı dosyalarda; her biri window.NA_TOOLS listesine kendini ekler. Ortak sayfa ve yardımcılar window.NA_UI'de.
 const E = (t, s, x) => { const e = document.createElement(t); if (s) e.style.cssText = s; if (x != null) e.textContent = x; return e; };
 const BS = "border:1px solid var(--line,#333);background:transparent;color:inherit;border-radius:12px;padding:10px 14px;font-size:15px;cursor:pointer";
@@ -82,29 +82,63 @@ function sw(on, onChange) {
 
 window.NA_UI = { E: E, BS: BS, IS: IS, toast: toast, nick: nick, wa: wa, page: page, sw: sw };
 
-// Araçlar sayfası
+// Araçlar sayfası: kartlar gruplara ayrılır; kullanılmayan kartlar "✏️ Kartları düzenle" ile gizlenebilir
+const HK = "na_araclar_gizli";
+const GROUPS = [
+  ["🛡️ Nöbet", ["gorev", "devriye", "defter", "sesnot", "ziyaret", "devir", "fener", "gece", "hava"]],
+  ["📒 Kayıt ve belgeler", ["tutanak", "rapor", "belge", "yedek"]],
+  ["💚 Sağlık ve gelişim", ["uyku", "su", "sinav"]],
+  ["⚙️ Ayarlar", ["sessiz", "kilit"]]
+];
+function hidden() { try { const a = JSON.parse(localStorage.getItem(HK)); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function setHidden(a) { try { localStorage.setItem(HK, JSON.stringify(a)); } catch (e) {} }
 let hub = null;
 function openHub() {
   if (hub) return;
   hub = page("🧰 Nöbet araçları", () => { hub = null; });
-  const g = E("div"); g.className = "na-grid";
-  hub.body.appendChild(g);
+  let edit = false;
+  const wrap = E("div"); hub.body.appendChild(wrap);
+  const tile = (t, hid) => {
+    const b = E("button"); b.type = "button"; b.className = "na-tile";
+    if (edit) b.style.cssText = hid ? "opacity:.4;border-style:dashed" : "border-color:var(--lamp,#f0c24b)";
+    b.appendChild(E("i", "", t.ic)); b.appendChild(E("b", "", t.n)); b.appendChild(E("span", "", t.d));
+    let s = ""; try { s = !edit && t.status ? t.status() : ""; } catch (e) {}
+    if (edit) s = hid ? "🙈 Gizli (göstermek için dokun)" : "👁️ Görünür (gizlemek için dokun)";
+    if (s) b.appendChild(E("em", "", s));
+    b.onclick = () => {
+      if (edit) { const h = hidden(); const i = h.indexOf(t.id); if (i >= 0) h.splice(i, 1); else h.push(t.id); setHidden(h); draw(); return; }
+      try { t.open(); } catch (e) { toast("Araç açılamadı."); }
+    };
+    return b;
+  };
   const draw = () => {
-    g.textContent = "";
+    wrap.textContent = "";
     const list = window.NA_TOOLS.slice().sort((a, b) => (a.o || 0) - (b.o || 0));
-    list.forEach((t) => {
-      const b = E("button"); b.type = "button"; b.className = "na-tile";
-      b.appendChild(E("i", "", t.ic)); b.appendChild(E("b", "", t.n)); b.appendChild(E("span", "", t.d));
-      let s = ""; try { s = t.status ? t.status() : ""; } catch (e) {}
-      if (s) b.appendChild(E("em", "", s));
-      b.onclick = () => { try { t.open(); } catch (e) { toast("Araç açılamadı."); } };
-      g.appendChild(b);
+    if (!list.length) { wrap.appendChild(E("div", "", "Araçlar yükleniyor…")); return; }
+    const h = hidden(), used = {};
+    const groups = GROUPS.map((g) => [g[0], g[1].map((id) => list.find((t) => t.id === id)).filter(Boolean)]);
+    groups.forEach((g) => g[1].forEach((t) => { used[t.id] = 1; }));
+    const rest = list.filter((t) => !used[t.id]);
+    if (rest.length) groups.push(["🧩 Diğer", rest]);
+    let shown = 0;
+    groups.forEach((g) => {
+      const items = g[1].filter((t) => edit || h.indexOf(t.id) < 0);
+      if (!items.length) return;
+      wrap.appendChild(E("div", "font-weight:700;font-size:14px;color:var(--mute,#8da0b6);margin:" + (shown ? "18px" : "2px") + " 2px 8px", g[0]));
+      const gr = E("div"); gr.className = "na-grid";
+      items.forEach((t) => gr.appendChild(tile(t, h.indexOf(t.id) >= 0)));
+      wrap.appendChild(gr); shown++;
     });
-    if (!list.length) g.appendChild(E("div", "grid-column:1/-1", "Araçlar yükleniyor…"));
+    if (!shown) wrap.appendChild(E("p", "", "Bütün kartları gizledin. Aşağıdaki “✏️ Kartları düzenle” ile geri getirebilirsin.")).className = "na-mute";
+    const eb = E("button", BS + ";width:100%;margin-top:18px", edit ? "✅ Bitti" : "✏️ Kartları düzenle" + (h.length ? " (" + h.length + " gizli)" : "")); eb.type = "button";
+    if (edit) eb.className = "na-pri";
+    eb.onclick = () => { edit = !edit; draw(); };
+    wrap.appendChild(eb);
+    if (edit) wrap.appendChild(E("p", "margin-top:8px", "Kullanmadığın kartlara dokunup gizle; ekran sadeleşsin. Gizlenen araçların ayarları ve kayıtları silinmez.")).className = "na-mute";
+    else wrap.appendChild(E("p", "margin-top:12px", "Bu araçlardaki her şey yalnızca bu telefonda saklanır. Göndermek istediğinde WhatsApp ile sen gönderirsin.")).className = "na-mute";
   };
   draw();
-  const iv = setInterval(() => { if (!hub) { clearInterval(iv); return; } if (stack[stack.length - 1] === hub) draw(); }, 3000);
-  hub.body.appendChild(E("p", "margin-top:16px", "Bu araçlardaki her şey yalnızca bu telefonda saklanır. Göndermek istediğinde WhatsApp ile sen gönderirsin.")).className = "na-mute";
+  const iv = setInterval(() => { if (!hub) { clearInterval(iv); return; } if (!edit && stack[stack.length - 1] === hub) draw(); }, 3000);
 }
 
 // ☰ menüye "🧰 Nöbet araçları" düğmesi (Davet ve Yazı boyutu düğmelerinin altına)
