@@ -153,7 +153,7 @@ function openForward(m) {
       if (!fwTarget) return;
       b.disabled = true;
       try {
-        await addDoc(collection(C.db, "dms", f.pairId, "messages"), payloadOf(fwTarget));
+        await (window.NA_SEND || addDoc)(collection(C.db, "dms", f.pairId, "messages"), payloadOf(fwTarget));
         C.toast("↪️ " + f.n.slice(1) + " kişisine iletildi.");
         fwPanel.hidden = true;
       } catch (e) {
@@ -212,7 +212,7 @@ async function sendSos(btn) {
   sosInfo.textContent = "Gönderiliyor…";
   let ok = 0;
   await Promise.all(fr.map((f) =>
-    addDoc(collection(C.db, "dms", f.pairId, "messages"), { uid: u.uid, nick: C.nick(), text: text, createdAt: serverTimestamp() })
+    (window.NA_SEND || addDoc)(collection(C.db, "dms", f.pairId, "messages"), { uid: u.uid, nick: C.nick(), text: text, createdAt: serverTimestamp() })
       .then(() => { ok++; }).catch(() => {})
   ));
   btn.disabled = false;
