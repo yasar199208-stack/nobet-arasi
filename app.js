@@ -3,15 +3,15 @@ import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWith
 import { ROOMS } from "./rooms.js?v=2";
 import { initAdmin, loadAdmin, resetAdmin, isAdmin, addAdminDelete } from "./admin.js?v=1";
 import { initFun, openAvatarPicker, isBigEmoji } from "./fun.js?v=1";
-import { initMedia, setDmUi, addPhoto, startCalls, stopCalls } from "./media.js?v=2";
+import { initMedia, setDmUi, addPhoto, startCalls, stopCalls } from "./media.js?v=3";
 import { initAvatars, paintAv, loadAv, hasAv, pickPhoto, removePhoto } from "./avatar.js?v=2";
-import { initVoiceMsg, addVoice } from "./sesmesaj.js?v=2";
+import { initVoiceMsg, addVoice } from "./sesmesaj.js?v=3";
 import { initOwn, addOwnActs, editedTag } from "./kendi.js?v=1";
 import { initReply, addReplyBtn, getRep, clearRep, addQuote } from "./yanit.js?v=1";
 import { initEtk, setEtkRoom, addReactions, seenMark, onMsgs } from "./etkilesim.js?v=1";
 import { initPin, setPinRoom, addPinBtn, applySearch } from "./pinara.js?v=1";
-import { initEkstra, daySep, addPoll, addBadge, bumpStat } from "./ekstra.js?v=1";
-import { initPaylas, setPaylasRoom, addForwardBtn, decorateSos } from "./paylas.js?v=1";
+import { initEkstra, daySep, addPoll, addBadge, bumpStat } from "./ekstra.js?v=2";
+import { initPaylas, setPaylasRoom, addForwardBtn, decorateSos } from "./paylas.js?v=2";
 import { initAbout, renderAbout } from "./hakkimda.js?v=1";
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction, collection, addDoc, getDocs, query, orderBy, limit, onSnapshot, serverTimestamp, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -229,6 +229,25 @@ function openRoom(r) {
 function msgCol(r) {
   return r.dm ? collection(db, "dms", r.pairId, "messages") : collection(db, "rooms", r.id, "messages");
 }
+
+// 🚦 Mesaj hız sınırı: her mesajın kimliği "uid_dilim" olur (3 saniyelik zaman dilimi).
+// Güvenlik kuralları aynı sohbette aynı dilime ikinci mesajı ve saatten 10 dakikadan uzak dilimi kabul etmez.
+// Böylece biri program yazıp saniyede yüzlerce mesaj atamaz; günlük ücretsiz kota korunur.
+const RATE_MS = 3000;
+let lastSlot = 0, skew = 0;
+// Telefonun saati yanlışsa düzelt: sitenin sunucu saatine bak
+fetch("manifest.webmanifest?t=" + Date.now(), { method: "HEAD", cache: "no-store" })
+  .then((r) => { const d = Date.parse(r.headers.get("date") || ""); if (d) skew = d - Date.now(); }).catch(() => {});
+async function sendMsg(col, data) {
+  let slot = Math.max(Math.floor((Date.now() + skew) / RATE_MS), lastSlot + 1), err = null;
+  for (let i = 0; i < 4; i++, slot++) {
+    try { await setDoc(doc(col, data.uid + "_" + slot), data); lastSlot = Math.max(lastSlot, slot); return; }
+    catch (e) { err = e; if (!e || e.code !== "permission-denied") break; }
+  }
+  if (err && err.code === "permission-denied") err.rate = true;
+  throw err;
+}
+window.NA_SEND = sendMsg;
 
 async function act(fn) { try { await fn(); } catch (e) { toast(errText(e)); } }
 
@@ -448,12 +467,12 @@ $("sf").onsubmit = async (e) => {
   const data = { uid: user.uid, nick: nick, text: t, createdAt: serverTimestamp() };
   if (rp) data.rep = rp;
   try {
-    await addDoc(msgCol(room), data);
+    await sendMsg(msgCol(room), data);
     if (rp) clearRep();
     bumpStat();
   } catch (err) {
     $("in").value = t;
-    toast("Mesaj gönderilemedi. " + errText(err));
+    toast(err && err.rate ? "Mesaj gönderilemedi. Çok hızlı yazıyorsun ya da telefonun saati yanlış; biraz bekleyip tekrar dene." : "Mesaj gönderilemedi. " + errText(err));
   }
 };
 
