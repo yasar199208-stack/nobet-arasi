@@ -179,7 +179,7 @@ async function process(r0) {
     const rp = getRep();
     const msg = { uid: u.uid, nick: C.nick(), text: "", aud: data, dur: Math.min(MAX_SN, dur), createdAt: serverTimestamp() };
     if (rp) msg.rep = rp;
-    await addDoc(C.msgCol(r), msg);
+    await (window.NA_SEND || addDoc)(C.msgCol(r), msg);
     if (rp) clearRep();
     C.toast("Sesli mesaj gönderildi ✅");
   } catch (e) {
