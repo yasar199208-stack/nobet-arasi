@@ -88,7 +88,7 @@ async function onPhoto() {
     if (v.level === "hard") { await autoBan(data); return; }
     if (v.level === "soft") { C.toast("Bu resim uygunsuz görünüyor, gönderilmedi."); return; }
     if (v.level === "error" && !r.dm) { C.toast("Resim denetimi şu an yapılamıyor. İnternetini kontrol edip biraz sonra tekrar dene."); return; }
-    await addDoc(C.msgCol(r), { uid: C.user().uid, nick: C.nick(), text: "", img: data, createdAt: serverTimestamp() });
+    await (window.NA_SEND || addDoc)(C.msgCol(r), { uid: C.user().uid, nick: C.nick(), text: "", img: data, createdAt: serverTimestamp() });
   } catch (e) {
     C.toast(e && e.code === "permission-denied" ? "İşlem reddedildi. Güvenlik kurallarını güncelledin mi?" : "Fotoğraf gönderilemedi.");
   }
