@@ -97,7 +97,7 @@ export function initEkstra(ctx) {
     if (isBad(qt) || os.some(isBad)) { info.textContent = "Ankette uygunsuz ifade var."; return; }
     busy = true;
     try {
-      await addDoc(C.msgCol(r), { uid: u.uid, nick: C.nick(), text: "", poll: { q: qt, o: os }, createdAt: serverTimestamp() });
+      await (window.NA_SEND || addDoc)(C.msgCol(r), { uid: u.uid, nick: C.nick(), text: "", poll: { q: qt, o: os }, createdAt: serverTimestamp() });
       pollPanel.hidden = true;
       C.toast("📊 Anket gönderildi.");
       bumpStat();
