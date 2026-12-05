@@ -1,11 +1,32 @@
 // Vardiya 8: istasyon telsiz kodları (aranabilir liste). Vardiya ekranına ve Gruplar ekranına "📻 Telsiz kodları" tuşu ekler.
-const T = [
-  ["Yönetici", [["Genel Müdür", 1610], ["Güvenlik Şefi", 1611], ["OMC Amirlik", 1612], ["Merinos Amirlik", 1613], ["Terminal Amirlik", 1614], ["Nizamiye Giriş", 1615], ["Danışma", 1616]]],
-  ["T2 istasyonları ve İpekböceği", [["Kent Meydanı", 2017], ["Genç Osman", 2027], ["Beşyol", 2037], ["Fatih/Altınova", 2047], ["Bölge Adliye", 2057], ["Otokoop", 2067], ["Buttim", 2077], ["Panayır", 2087], ["Yeniceabat", 2097], ["MYO", 2107], ["Terminal", 2117], ["T1 Depo", 1185], ["T2 Depo", 2516], ["T3 Depo", 1180], ["T1 İpek Böceği", 1186], ["TRE 1 Devriye", 1187]]],
-  ["Kuzey hattı", [["Karaman", 3105], ["İhsaniye", 3205], ["Esentepe", 3305], ["Hamitler", 3405], ["O. Sanayi", 3505], ["Korupark Doğu", 3605], ["Korupark Batı", 3606], ["Emek", 3705], ["Balat", 3805]]],
-  ["Batı hattı", [["Odunluk Doğu", 4005], ["Odunluk Batı", 4006], ["Nilüfer", 4105], ["FSM", 4205], ["Beşevler", 4305], ["Ataevler", 4405], ["K. Sanayi", 4505], ["Altınşehir", 4605], ["Ertuğrul", 4705], ["Özlüce", 4805], ["Yüzüncü Yıl Doğu", 4905], ["Yüzüncü Yıl Batı", 4906], ["Batıkent", 5005], ["Üniversite", 5105]]],
-  ["Doğu hattı", [["Acemler", 6105], ["Paşa Çiftliği", 6205], ["Sirameşeler", 6305], ["Kültürpark", 6405], ["Merinos", 6505], ["Osmangazi Doğu", 6605], ["Osmangazi Batı", 6604], ["Şehreküstü", 6705], ["Demirtaşpaşa", 6805], ["Gökdere", 6905], ["Davutdede", 7005], ["Duaçınarı", 7105], ["152 Evler", 7205], ["Arabayatağı", 7305], ["Mimar Sinan", 7405], ["Hacıvat", 7505], ["Şirinevler", 7605], ["Otosansit", 7705], ["Cumalıkızık", 7805], ["Gürsu", 7905], ["Kestel", 8005]]]
-];
+// 🔒 Liste uygulama dosyasında DEĞİL, Firebase'de durur: yalnızca 🏛️ Belediye Güvenlik üyeleri ve yönetici okuyabilir.
+// Yönetici listeyi düzenleyip "☁️ Yayınla" ile tüm belediye üyelerine gönderir.
+import { getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+let T = [], admin = false, seeded = false;
+const CK = "na_telsiz_liste"; // yalnızca belediye üyesinin telefonunda, internet yokken açılsın diye
+async function loadList() {
+  if (!getApps().length) return { st: "err" };
+  const db = getFirestore(), u = getAuth().currentUser;
+  if (!u) return { st: "locked" };
+  try { const a = await getDoc(doc(db, "config", "admin")); admin = a.exists() && a.data().uid === u.uid; } catch (e) { admin = false; }
+  try {
+    const s = await getDoc(doc(db, "muniData", "telsiz"));
+    if (s.exists()) {
+      const g = JSON.parse(s.data().g || "[]");
+      if (Array.isArray(g)) { T = g; seeded = false; try { localStorage.setItem(CK, s.data().g); } catch (e) {} return { st: "ok" }; }
+    }
+    if (admin) {
+      try { const m = await import("./telsiz-ilk.js?v=1"); T = m.T; seeded = true; return { st: "ok" }; } catch (e) {}
+    }
+    return { st: "empty" };
+  } catch (e) {
+    if (e && e.code === "permission-denied") { try { localStorage.removeItem(CK); } catch (x) {} return { st: "locked" }; }
+    try { const g = JSON.parse(localStorage.getItem(CK) || "null"); if (Array.isArray(g)) { T = g; return { st: "ok", off: true }; } } catch (x) {}
+    return { st: "err" };
+  }
+}
 const fo = (s) => String(s).toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 const E = (t, s, x) => { const e = document.createElement(t); if (s) e.style.cssText = s; if (x != null) e.textContent = x; return e; };
 const SK = "na_telsiz_v1";
@@ -32,6 +53,27 @@ function open() {
   bk.onclick = () => { close(); try { if (history.state && history.state.tz) history.back(); } catch (e) {} };
   try { history.pushState({ tz: 1, vdb: 1 }, ""); window.addEventListener("popstate", close); } catch (e) {}
   const body = E("div"); ov.appendChild(body);
+  body.appendChild(E("div", "margin-top:24px;opacity:.8", "Yükleniyor…"));
+  loadList().then((r) => {
+    if (!ov.isConnected) return;
+    body.innerHTML = "";
+    if (r.st === "locked") {
+      const b = E("div", "margin-top:24px;padding:16px;border:1px solid var(--lamp,#f0c24b);border-radius:14px;text-align:center");
+      b.appendChild(E("div", "font-size:40px", "🔒"));
+      b.appendChild(E("div", "font-weight:700;font-size:17px;margin-top:6px", "Telsiz kodları sadece belediye çalışanlarına açık"));
+      b.appendChild(E("div", "margin-top:8px;opacity:.85;font-size:14.5px;line-height:1.5", "Görmek için 🏛️ Belediye Güvenlik bölümüne kurumunun verdiği kodla katıl."));
+      const j = E("button", BS + ";width:100%;margin-top:14px;font-weight:700", "🏛️ Belediye Güvenlik'e katıl"); j.type = "button";
+      j.onclick = () => { bk.onclick(); setTimeout(() => { const m = document.querySelector("#rooms .room.muni"); if (m) m.click(); }, 250); };
+      b.appendChild(j); body.appendChild(b); return;
+    }
+    if (r.st !== "ok") {
+      body.appendChild(E("div", "margin-top:24px;padding:14px;border:1px solid var(--line,#333);border-radius:14px", r.st === "empty" ? "Telsiz kod listesi henüz yüklenmedi. Yönetici yayınlayınca burada görünecek." : "Liste alınamadı. İnternet bağlantını kontrol edip tekrar aç."));
+      return;
+    }
+    main(body, r);
+  });
+}
+function main(body, r) {
   let S = ld(), q = "", ed = "", msg = "", fileEl = null;
   const clean = (c) => String(c).replace(/\D/g, "").slice(0, 8);
   // Bir satırdaki (ad + 4 haneli kod) çiftlerini bulur; yan yana iki sütunlu tablolarda bir satırda birden çok çift olabilir.
@@ -49,6 +91,27 @@ function open() {
   };
   const draw = () => {
     body.innerHTML = ""; const keep = q;
+    if (r.off) body.appendChild(E("div", "margin-top:12px;font-size:13px;opacity:.8", "📴 İnternet yok: telefondaki son kopya gösteriliyor."));
+    if (admin) {
+      const pub = E("div", "margin-top:12px;padding:12px;border:1px solid " + (seeded ? "#ff8a5b" : "var(--line,#333)") + ";border-radius:14px");
+      pub.appendChild(E("div", "font-weight:700", "☁️ Yönetici: belediye üyeleri için yayınla"));
+      pub.appendChild(E("div", "font-size:13px;opacity:.85;margin-top:4px;line-height:1.45", seeded ? "Liste henüz Firebase'e yüklenmedi. Aşağıdaki düğmeye bas; liste sadece belediye üyelerinin görebileceği yere taşınır. Sonra GitHub'dan telsiz-ilk.js dosyasını sil." : "Düzelttiğin, eklediğin ve sildiğin kodlar yayınlayınca bütün belediye üyelerinde güncellenir."));
+      const pb2 = E("button", BS + ";width:100%;margin-top:8px;font-weight:700;background:var(--lamp,#f0c24b);color:#111;border-color:var(--lamp,#f0c24b)", "☁️ Yayınla"); pb2.type = "button";
+      pb2.onclick = async () => {
+        const gs = T.map((g) => [g[0], g[1].filter((x) => !S.dl[g[0] + "|" + x[0]]).map((x) => { const o = S.ov[g[0] + "|" + x[0]]; return o ? [o[0], String(o[1])] : [x[0], String(x[1])]; })]);
+        S.ad.forEach((x) => { let g = gs.find((y) => y[0] === x[0]); if (!g) { g = [x[0], []]; gs.push(g); } g[1].push([x[1], String(x[2])]); });
+        const out = gs.filter((g) => g[1].length), js = JSON.stringify(out);
+        pb2.disabled = true; pb2.textContent = "Yayınlanıyor…";
+        try {
+          await setDoc(doc(getFirestore(), "muniData", "telsiz"), { g: js, by: getAuth().currentUser.uid, at: serverTimestamp() });
+          T = out; seeded = false; S.ov = {}; S.dl = {}; S.ad = []; sv(S);
+          try { localStorage.setItem(CK, js); } catch (e) {}
+          msg = "✅ Yayınlandı. Belediye üyeleri artık bu listeyi görüyor.";
+        } catch (e) { msg = e && e.code === "permission-denied" ? "Yayınlanamadı: Firestore kurallarını güncelledin mi?" : "Yayınlanamadı. İnternetini kontrol et."; }
+        draw();
+      };
+      pub.appendChild(pb2); body.appendChild(pub);
+    }
     // Benim telsiz kodum (yalnızca bu telefonda)
     const my = E("div", "margin-top:12px;padding:12px;border:1px solid var(--lamp,#f0c24b);border-radius:14px");
     my.appendChild(E("div", "font-size:13px;opacity:.8", "⭐ Benim telsiz kodum (sadece bu telefonda kalır)"));
