@@ -1,6 +1,8 @@
 // 🕌 Ezan vakitleri (🧰 Nöbet araçları içinde): bulunduğun yerin bugünkü ve haftalık namaz vakitleri, sıradaki vakte kalan süre.
 // "Ezan bildirimi" açıksa vakit girince uygulamanın içinde üstte kart çıkar, kısa bir ses ve titreşim olur;
 // uygulama arka plandaysa (ama kapatılmamışsa) telefon bildirimi de gelir. Vakitten 5-10-15 dk önce hatırlatma seçilebilir.
+// Uyarı sesi: sessiz, kısa zil ya da 🕌 ezan sesi. Ezan sesi telefondan seçilen bir ses dosyasıdır (yalnızca bu telefonda saklanır);
+// seçilmemişse sitede "ezan.mp3" varsa o çalınır. Ezan okunurken üstteki kartta ⏹ (durdur) düğmesi çıkar.
 // Vakitler Diyanet yöntemiyle telefonda hesaplanır (imsak 18°, yatsı 17°, Diyanet temkinleri); resmi takvimle en fazla 1-2 dk fark olabilir.
 // Konum yalnızca bu telefonda saklanır. Şehir aramada yalnızca yazdığın isim Open-Meteo'ya gider.
 const KEY = "na_ezan_v1", FK = "na_ezan_son";
@@ -13,6 +15,7 @@ const V = [
   { k: "i", n: "Yatsı", ic: "🌙", ezan: "Yatsı ezanı" }
 ];
 const DEF = { on: false, loc: null, v: { f: 1, s: 0, z: 1, a: 1, m: 1, i: 1 }, pre: 0, snd: 1 };
+// snd: 0 = sessiz, 1 = kısa zil, 2 = ezan sesi
 const p2 = (n) => String(n).padStart(2, "0");
 const hm = (d) => p2(d.getHours()) + ":" + p2(d.getMinutes());
 const DL = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
@@ -83,6 +86,7 @@ st.textContent =
   ".ez-ban .ez-i{flex:0 0 44px;height:44px;border-radius:14px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:24px}" +
   ".ez-ban div{flex:1;min-width:0}.ez-ban b{display:block;font-size:16px}.ez-ban span{display:block;font-size:13.5px;opacity:.9}" +
   ".ez-ban button{flex:none;border:0;border-radius:12px;padding:9px 14px;background:#fff;color:#0f5b4e;font-weight:800;font-size:14px}" +
+  ".ez-ban button.ez-stop{width:44px;padding:9px 0;font-size:16px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4)}" +
   "@keyframes ezIn{from{transform:translateY(-120%);opacity:0}to{transform:none;opacity:1}}" +
   ".ez-big{text-align:center;padding:16px 12px;border-radius:18px;background:linear-gradient(135deg,rgba(20,128,107,.28),rgba(15,91,78,.12));border:1px solid rgba(20,160,130,.35);margin-bottom:12px}" +
   ".ez-big small{display:block;font-size:13px;opacity:.8}.ez-big b{display:block;font-size:30px;margin:4px 0}.ez-big span{font-size:15px;font-weight:700;color:var(--lamp,#f0c24b)}" +
@@ -107,6 +111,49 @@ function chime() {
     });
   } catch (e) {}
 }
+// ---- 🕌 Ezan sesi: telefondan seçilen dosya (IndexedDB) ya da sitedeki ezan.mp3 ----
+const IDB = "na_ezan_db";
+function idb(mode, fn) {
+  return new Promise((res, rej) => {
+    try {
+      const o = indexedDB.open(IDB, 1);
+      o.onupgradeneeded = () => o.result.createObjectStore("f");
+      o.onerror = () => rej(o.error);
+      o.onsuccess = () => {
+        const tx = o.result.transaction("f", mode), r = fn(tx.objectStore("f"));
+        tx.oncomplete = () => { res(r && "result" in r ? r.result : undefined); o.result.close(); };
+        tx.onerror = () => { rej(tx.error); o.result.close(); };
+      };
+    } catch (e) { rej(e); }
+  });
+}
+const getOwn = () => idb("readonly", (s) => s.get("ses")).catch(() => null);
+const setOwn = (v) => idb("readwrite", (s) => (v ? s.put(v, "ses") : s.delete("ses")));
+let siteOk = null;
+async function hasSite() {
+  if (siteOk !== null) return siteOk;
+  try { const r = await fetch("ezan.mp3", { method: "HEAD", cache: "no-store" }); siteOk = r.ok && !/text\/html/.test(r.headers.get("content-type") || ""); }
+  catch (e) { siteOk = false; }
+  return siteOk;
+}
+let au = null, auUrl = "";
+function stopEzan() {
+  if (au) { try { au.pause(); } catch (e) {} au = null; }
+  if (auUrl) { try { URL.revokeObjectURL(auUrl); } catch (e) {} auUrl = ""; }
+  if (ban) { const s = ban.querySelector(".ez-stop"); if (s) s.remove(); }
+}
+// Ezanı çal; çalamazsa (dosya yok / tarayıcı izin vermedi) false döner
+async function playEzan() {
+  stopEzan();
+  const own = await getOwn();
+  let src = "";
+  if (own && own.blob) { auUrl = URL.createObjectURL(own.blob); src = auUrl; }
+  else if (await hasSite()) src = "ezan.mp3";
+  if (!src) return false;
+  au = new Audio(src); au.preload = "auto";
+  au.onended = () => stopEzan();
+  try { await au.play(); return true; } catch (e) { au = null; return false; }
+}
 let ban = null, banT = 0;
 function banner(icon, title, sub) {
   if (ban) ban.remove();
@@ -116,16 +163,31 @@ function banner(icon, title, sub) {
   const b = document.createElement("b"); b.textContent = title; const s = document.createElement("span"); s.textContent = sub;
   tx.appendChild(b); tx.appendChild(s);
   const ok = document.createElement("button"); ok.type = "button"; ok.textContent = "Tamam";
-  ok.onclick = () => { if (ban) { ban.remove(); ban = null; } };
+  ok.onclick = () => { stopEzan(); if (ban) { ban.remove(); ban = null; } };
   ban.appendChild(i); ban.appendChild(tx); ban.appendChild(ok);
   document.body.appendChild(ban);
-  clearTimeout(banT); banT = setTimeout(() => { if (ban) { ban.remove(); ban = null; } }, 90000);
+  clearTimeout(banT); banT = setTimeout(function hideLater() {
+    // Ezan okunurken kart kapanmasın
+    if (au && !au.paused) { banT = setTimeout(hideLater, 15000); return; }
+    if (ban) { ban.remove(); ban = null; }
+  }, 90000);
+}
+// Kartın içine "⏹ Durdur" ya da (tarayıcı kendiliğinden çalmaya izin vermediyse) "▶ Ezanı dinle"
+function banSound(playing) {
+  if (!ban) return;
+  const old = ban.querySelector(".ez-stop"); if (old) old.remove();
+  const b = document.createElement("button"); b.type = "button"; b.className = "ez-stop";
+  b.textContent = playing ? "⏹" : "▶"; b.title = playing ? "Ezanı durdur" : "Ezanı dinle"; b.setAttribute("aria-label", b.title);
+  b.onclick = async () => { if (playing) { stopEzan(); return; } const ok = await playEzan(); if (ok) banSound(true); };
+  ban.insertBefore(b, ban.lastChild);
 }
 function alertV(v, at, early, c, p) {
   const title = early ? early + " dk sonra " + v.ezan.toLocaleLowerCase("tr") : v.k === "s" ? "🌅 Güneş doğuyor" : "🕌 " + v.ezan + " vakti";
   const sub = v.n + " " + hm(at) + (p && p.n ? " · " + p.n : "");
   banner(v.k === "s" ? "🌅" : "🕌", title.replace(/^🕌 |^🌅 /, ""), sub);
-  if (c.snd) chime();
+  // Güneş'te ezan okunmaz: kısa zil
+  if (c.snd === 2 && !early && v.k !== "s") playEzan().then((ok) => { if (ok) banSound(true); else { chime(); banSound(false); } });
+  else if (c.snd) chime();
   try { navigator.vibrate && navigator.vibrate([200, 120, 200]); } catch (e) {}
   // Uygulama arka plandaysa telefon bildirimi (izin verilmişse)
   try {
@@ -168,7 +230,7 @@ function openEzan() {
   const U = window.NA_UI;
   if (!U || pg) return;
   const { E, BS, IS, toast } = U;
-  pg = U.page("🕌 Ezan vakitleri", () => { clearInterval(tk); pg = null; });
+  pg = U.page("🕌 Ezan vakitleri", () => { clearInterval(tk); pg = null; if (au && !ban) stopEzan(); });
   const b = pg.body;
   let tk = 0;
 
@@ -254,7 +316,7 @@ function openEzan() {
       toast(on ? "🕌 Ezan bildirimi açıldı" : "Ezan bildirimi kapatıldı");
       // Arka planda da bildirim gelsin diye izin iste (zorunlu değil)
       if (on && "Notification" in window && Notification.permission === "default") { try { Notification.requestPermission(); } catch (e) {} }
-      if (on) chime();
+      if (on && cfg().snd === 1) chime();
     }));
     sc.appendChild(row1);
     sc.appendChild(E("div", "font-size:14px;margin:14px 0 8px", "Ne zaman uyarsın?"));
@@ -271,10 +333,47 @@ function openEzan() {
     drawChips();
     sc.appendChild(E("p", "margin:6px 0 0;font-size:12.5px")).className = "na-mute";
     sc.lastChild.textContent = "Önce uyar seçilirse vakit girince de ayrıca uyarır.";
-    const row2 = E("div"); row2.className = "na-row"; row2.style.cssText = "justify-content:space-between;margin-top:14px";
-    row2.appendChild(E("b", "font-size:15px", "🔊 Uyarı sesi"));
-    row2.appendChild(U.sw(!!c.snd, (on) => { const c3 = cfg(); c3.snd = on ? 1 : 0; setCfg(c3); if (on) chime(); }));
-    sc.appendChild(row2);
+    sc.appendChild(E("div", "font-size:14px;margin:16px 0 8px", "🔊 Uyarı sesi"));
+    const sch = E("div"); sch.className = "na-chips"; sc.appendChild(sch);
+    const sbox = E("div", "margin-top:10px"); sc.appendChild(sbox);
+    const fin = E("input"); fin.type = "file"; fin.accept = "audio/*"; fin.style.display = "none"; sc.appendChild(fin);
+    fin.onchange = async () => {
+      const f = fin.files && fin.files[0]; fin.value = "";
+      if (!f) return;
+      if (f.size > 20 * 1024 * 1024) { toast("Dosya çok büyük (en fazla 20 MB)."); return; }
+      try { await setOwn({ blob: f, n: f.name }); toast("🕌 Ezan sesi kaydedildi"); const c3 = cfg(); c3.snd = 2; setCfg(c3); drawSnd(); }
+      catch (e) { toast("Ses kaydedilemedi."); }
+    };
+    const drawSnd = async () => {
+      const c3 = cfg();
+      sch.textContent = "";
+      [[0, "🔕 Sessiz"], [1, "🔔 Kısa zil"], [2, "🕌 Ezan sesi"]].forEach((o) => {
+        const cb = E("button", "", o[1]); cb.type = "button"; cb.className = "na-chip";
+        if (c3.snd === o[0]) { cb.style.borderColor = "var(--lamp,#f0c24b)"; cb.style.fontWeight = "800"; }
+        cb.onclick = () => { const c4 = cfg(); c4.snd = o[0]; setCfg(c4); stopEzan(); if (o[0] === 1) chime(); drawSnd(); };
+        sch.appendChild(cb);
+      });
+      sbox.textContent = "";
+      if (c3.snd !== 2) return;
+      const own = await getOwn(), site = own ? false : await hasSite();
+      const info = E("div", "font-size:13.5px;margin-bottom:8px");
+      info.textContent = own ? "🎵 " + (own.n || "Seçtiğin ses") : site ? "🎵 Uygulamanın ezan sesi" : "Henüz ezan sesi seçilmedi. Telefonundaki bir ezan ses dosyasını (mp3) seç.";
+      sbox.appendChild(info);
+      const r = E("div"); r.className = "na-row"; r.style.flexWrap = "wrap";
+      const pk = E("button", BS + ";flex:1", own || site ? "📁 Başka ses seç" : "📁 Ezan sesi seç"); pk.type = "button"; pk.onclick = () => fin.click();
+      r.appendChild(pk);
+      if (own || site) {
+        const pl = E("button", BS + ";flex:1", au ? "⏹ Durdur" : "▶ Dinle"); pl.type = "button";
+        pl.onclick = async () => { if (au) { stopEzan(); drawSnd(); return; } const ok = await playEzan(); if (!ok) toast("Ses çalınamadı."); else { au.addEventListener("ended", drawSnd); } drawSnd(); };
+        r.appendChild(pl);
+      }
+      if (own) { const dl = E("button", BS + ";flex:none", "🗑"); dl.type = "button"; dl.title = "Seçtiğin sesi sil"; dl.onclick = async () => { stopEzan(); await setOwn(null); toast("Ses silindi"); drawSnd(); }; r.appendChild(dl); }
+      sbox.appendChild(r);
+      const nt2 = E("p", "margin:8px 0 0;font-size:12.5px"); nt2.className = "na-mute";
+      nt2.textContent = "Ezan, vakit girince uygulama açıkken okunur; okunurken üstteki karttan durdurabilirsin. Uygulama kapalıyken telefonun normal bildirim sesi çalar.";
+      sbox.appendChild(nt2);
+    };
+    drawSnd();
     const tb = E("button", BS + ";width:100%;margin-top:14px", "▶ Uyarıyı dene"); tb.type = "button";
     tb.onclick = () => { const nx = nextV(p, new Date()); if (nx) alertV(nx.v, nx.at, 0, cfg(), p); };
     sc.appendChild(tb);
