@@ -2,6 +2,7 @@
 // Görünür kalanlar: ➕ (menü), yazı kutusu, 😊 emoji ve sağda 🎙️ sesli mesaj; yazmaya başlayınca 🎙️ yerine ➤ Gönder gelir.
 // Fotoğraf, GIF, şekilli yazı, anket, oyun, hızlı yanıt, sesle yaz gibi düğmeler ➕ menüsünde renkli simgelerle durur.
 // Düğmelerin kendisine dokunulmaz: gizlenirler, menüdeki simge onların kendi düğmesine basar; her şey eskisi gibi çalışır.
+// Menünün arka planı temanın panel renginden gelir: açık temalarda da yazılar okunur.
 // Bilgisayarda (geniş ekran) hiçbir şey değişmez.
 const st = document.createElement("style");
 st.textContent =
@@ -29,7 +30,7 @@ st.textContent =
   // ➕ menüsü
   ".nab-back{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147469000;background:rgba(5,10,18,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:nabFade .2s ease both}" +
   ".nab-sheet{position:fixed;left:10px;right:10px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:2147469001;padding:16px 10px 12px;border-radius:24px;" +
-  "background:linear-gradient(160deg,rgba(40,52,72,.97),rgba(22,32,44,.98));border:1px solid rgba(255,255,255,.09);box-shadow:0 20px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);animation:nabUp .32s cubic-bezier(.2,1.2,.4,1) both;transform-origin:12% 100%}" +
+  "background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,0) 50%),var(--panel,#16202c);border:1px solid var(--line,rgba(255,255,255,.09));box-shadow:0 20px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);animation:nabUp .32s cubic-bezier(.2,1.2,.4,1) both;transform-origin:12% 100%}" +
   ".nab-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px}" +
   ".nab-t{display:flex;flex-direction:column;align-items:center;gap:7px;padding:0!important;border:0!important;background:none!important;color:var(--text,#e8eef5)!important;font-size:12px!important;font-weight:600!important;min-width:0;-webkit-tap-highlight-color:transparent;animation:nabIn .4s cubic-bezier(.2,1.5,.5,1) both;animation-delay:calc(var(--n,0) * 35ms)}" +
   ".nab-t span:last-child{display:block;width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
@@ -38,7 +39,7 @@ st.textContent =
   ".nab-i::before{content:'';position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0));pointer-events:none}" +
   ".nab-i b{position:relative;font-weight:400;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}" +
   ".nab-t:active .nab-i{transform:scale(.86)}" +
-  ".nab-t.nab-act .nab-i{box-shadow:0 0 0 2.5px #16202c,0 0 0 5px var(--lamp,#f0c24b)}" +
+  ".nab-t.nab-act .nab-i{box-shadow:0 0 0 2.5px var(--panel,#16202c),0 0 0 5px var(--lamp,#f0c24b)}" +
   "@keyframes nabUp{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:1;transform:none}}" +
   "@keyframes nabFade{from{opacity:0}to{opacity:1}}" +
   "@keyframes nabIn{from{opacity:0;transform:translateY(12px) scale(.6)}to{opacity:1;transform:none}}" +
