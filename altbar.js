@@ -27,7 +27,7 @@ st.textContent =
   "}" +
   "@media (min-width:761px){.nab-plus{display:none!important}}" +
   // ➕ menüsü
-  ".nab-back{position:fixed;inset:0;z-index:2147469000;background:rgba(5,10,18,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:nabFade .2s ease both}" +
+  ".nab-back{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147469000;background:rgba(5,10,18,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:nabFade .2s ease both}" +
   ".nab-sheet{position:fixed;left:10px;right:10px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:2147469001;padding:16px 10px 12px;border-radius:24px;" +
   "background:linear-gradient(160deg,rgba(40,52,72,.97),rgba(22,32,44,.98));border:1px solid rgba(255,255,255,.09);box-shadow:0 20px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);animation:nabUp .32s cubic-bezier(.2,1.2,.4,1) both;transform-origin:12% 100%}" +
   ".nab-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px}" +
@@ -88,6 +88,12 @@ function open() {
     g.appendChild(t);
   });
   sheet.appendChild(g);
+  // Bulanık arka plan alt çubuğun üstünde biter: ➕/× net görünür ve basılabilir
+  const top = f.getBoundingClientRect().top;
+  if (top > 0 && top < innerHeight) {
+    back.style.bottom = Math.round(innerHeight - top) + "px";
+    sheet.style.bottom = Math.round(innerHeight - top + 8) + "px";
+  }
   document.body.appendChild(back); document.body.appendChild(sheet);
   plus.classList.add("nab-on"); plus.setAttribute("aria-expanded", "true");
   if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
