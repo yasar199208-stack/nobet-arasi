@@ -1,6 +1,7 @@
 // 🏠 Ana ekran kartları (telefon): telefon ana ekranındaki uygulama simgeleri gibi.
 // Her kartın simgesi kendine özgü renkte, parlayan yuvarlak köşeli bir kutuda; adı altında. 5'li dizilir, son satır ortalanır.
 // Açık olan kart altın halkayla, yeni bildirimi olan kart kırmızı nabızla belirtilir. İlk açılışta kartlar sırayla belirir.
+// Kartların sırası sabittir (Odalar, Mesajlar, Vardiya, Medya…), her açılışta aynı yerde durur.
 // Sohbet başlığında: ana ekran açıkken hava rozeti gizlenir, oda adı daha az kesilir; gri kaydırma çubukları gizlenir.
 // Kurallar "html body" ile güçlendirildi: başka dosyaların (duzen.js, kurum.js) kuralları hangi sırayla yüklenirse yüklensin bunlar geçerli olur.
 // Kartların kendisine ve çalışmasına dokunmaz: yazı aynı kalır (textContent değişmez), sadece simge ile ad ayrı kutulara alınır.
@@ -60,6 +61,14 @@ function hueOf(label) {
   let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 360;
   return h;
 }
+// Sabit sıra: en çok kullanılanlar başta. Listede olmayan yeni bir kart sona eklenir.
+// Düğmelerin yeri değişmez, sadece görünüş sırası (CSS order) belirlenir.
+const ORDER = ["odalar", "mesajlar", "vardiya", "medya", "duyurular", "gelen", "cevrimici", "goruntu", "ilanlar", "kurumlar", "tema", "renkli", "bildirim"];
+function rankOf(label) {
+  const w = fold(label).split(" ")[0] || "";
+  const r = ORDER.indexOf(w);
+  return r >= 0 ? r : -1;
+}
 // Baştaki emoji (birleşik emojiler dahil)
 const EMO = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u20E3|\p{Emoji_Modifier}|\u200D(?:\p{Extended_Pictographic}))*\uFE0F?)/u;
 
@@ -92,7 +101,10 @@ function tidy() {
     wrap(b);
     const h = String(hueOf(b.textContent));
     if (b.style.getPropertyValue("--ae-h") !== h) b.style.setProperty("--ae-h", h);
-    if (b.style.getPropertyValue("--ae-n") !== String(n)) b.style.setProperty("--ae-n", String(n));
+    // Sıra: listedekiler kendi yerinde, bilinmeyenler sonda (geliş sırasıyla)
+    const r = rankOf(b.textContent), o = String(r >= 0 ? r : ORDER.length + n);
+    if (b.style.order !== o) b.style.order = o;
+    if (b.style.getPropertyValue("--ae-n") !== o) b.style.setProperty("--ae-n", o);
   });
   // İlk kez görünür olunca bir kez sırayla belirsin
   if (!w.dataset.aeSeen && w.offsetHeight > 0) {
