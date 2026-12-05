@@ -1,6 +1,7 @@
 // 🎧 Birlikte dinle: Müzik'te çalan şarkıyı arkadaşlarınla aynı anda dinle.
 // Yayını başlatan kişi (DJ) çaldığı şarkıyı ve yerini Firestore'a yazar: listen/{uid}. Dinleyenler aynı şarkıyı aynı saniyeden çalar.
 // DJ şarkıyı değiştirince, durdurunca ya da ileri sarınca dinleyenlerde de olur. Dinleyenler listen/{uid}/who altında sayılır.
+// Yayındayken "📣 Sohbete duyur" açık olan sohbete davet mesajı gönderir (dakikada en fazla bir kez).
 // Ses telefondan telefona gitmez: herkes kendi YouTube oynatıcısından dinler. Kayıt tutulmaz; yayın bitince belge silinir.
 import { getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -190,6 +191,24 @@ addEventListener("pagehide", () => { if (hosting && me) deleteDoc(hostRef(me.uid
 
 function toast(m) { if (api && api.toast) api.toast(m); }
 
+// 📣 Açık olan sohbete davet mesajı gönder (uygulamanın kendi gönderme yoluyla: küfür filtresi ve hız sınırı geçerli)
+let lastAnn = 0;
+function announce() {
+  const f = document.getElementById("sf"), inp = document.getElementById("in");
+  if (!f || !inp) return toast("Önce bir sohbet aç.");
+  if (Date.now() - lastAnn < 60000) return toast("Az önce duyurdun, biraz bekle.");
+  const ti = (last && last.ti) || "müzik";
+  const room = ((document.getElementById("rt") || {}).textContent || "sohbete").trim();
+  const prev = inp.value;
+  inp.value = ("🎧 Birlikte dinliyoruz: " + ti + " — Medya → Müzik'ten \"Katıl\"a bas, aynı anda dinleyelim!").slice(0, 380);
+  inp.dispatchEvent(new Event("input", { bubbles: true }));
+  try { if (f.requestSubmit) f.requestSubmit(); else { const b = f.querySelector("button[type=submit]"); if (b) b.click(); } } catch (e) {}
+  lastAnn = Date.now();
+  // Yazmakta olduğun bir şey varsa geri koy
+  setTimeout(() => { if (prev && !inp.value) { inp.value = prev; inp.dispatchEvent(new Event("input", { bubbles: true })); } }, 400);
+  toast("📣 " + room + " sohbetine duyuruldu");
+}
+
 // ---- Görünüm ----
 let sig = "";
 function render() {
@@ -209,6 +228,7 @@ function render() {
   if (hosting) {
     const p = E("p", "tg-now"); p.appendChild(document.createTextNode("Çalıyor: ")); p.appendChild(E("em", "", (last && last.ti) || "…"));
     p.appendChild(document.createTextNode(" · 👥 " + whoN + " kişi dinliyor")); card.appendChild(p);
+    btn("📣 Sohbete duyur", "", announce);
     btn("⏹ Yayını bitir", "tg-stop", () => stopHost(false));
     card.appendChild(row);
   } else if (joined) {
