@@ -33,11 +33,15 @@ function song(d) {
 // Oynatıcı: iframe + altında düğmeler. Panel kapanınca küçük pencerede çalmaya devam eder (medya.js).
 // TV'de ⏮ / ⏭ ile önceki / sonraki kanala geçilir; oynatıcı aynı kalır, sadece yayın değişir.
 // Müzikte YouTube kanalları / listeleri kaydedilir; ⏮ / ⏭ kayıtlı kanallar arasında, videonun üstündeki ❮ ❯ şarkılar arasında geçer.
+// 🎧 Birlikte dinle: Müzik'in en üstünde; çalan şarkı arkadaşlarla aynı anda dinlenir (birlikte.js).
 // Kayıtlı kanal yoksa (ya da tek kanal varsa) liste çalarken ⏮ / ⏭ önceki / sonraki şarkıya geçer.
 let curCh = -1, chBtns = [], chLabel = null;
 // Müzik: kayıtlı kanallar
 const MK = "na_medya_kanal";
 let musCur = -1, musRefresh = null;
+// 🎧 Birlikte dinle (birlikte.js): yüklenemezse müzik yine çalışır
+let tgHook = null;
+const userPlay = () => { if (tgHook) try { tgHook.userPlay(); } catch (e) {} };
 function mlist() { try { const a = JSON.parse(localStorage.getItem(MK) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function msave(a) { try { localStorage.setItem(MK, JSON.stringify(a)); } catch (e) {} }
 function frame(src, kind) {
@@ -52,7 +56,7 @@ function frame(src, kind) {
   f.referrerPolicy = "strict-origin-when-cross-origin";
   f.style.cssText = "width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block";
   // YouTube oynatıcısına "dinliyorum" de: ileri/geri komutları kabul edilsin
-  if (!tv) f.addEventListener("load", () => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*"); } catch (e) {} });
+  if (!tv) f.addEventListener("load", () => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch (e) {} });
   const vid = document.createElement("div"); vid.className = "md-vid";
   vid.appendChild(f);
   // Ekranın içinde ❮ ❯ : TV'de kanal, müzikte şarkı
@@ -93,7 +97,7 @@ export function skip(d) {
     if (musCur >= 0 && a.length >= 2) {
       musCur = (Math.min(musCur, a.length - 1) + d + a.length) % a.length;
       const r = ytId(a[musCur].u);
-      if (r.v || r.l) { mplay(mw, r); mmark(); return "🎵 " + a[musCur].n; }
+      if (r.v || r.l) { mplay(mw, r); mmark(); userPlay(); return "🎵 " + a[musCur].n; }
       return "";
     }
     // Değilse liste çalıyorsa şarkı değiştir
@@ -202,6 +206,7 @@ export function musicView(box, el, toast) {
     const r = ytId(it.u);
     if (!r.v && !r.l) { toast("Bu link çalınamıyor."); return; }
     musCur = k;
+    userPlay();
     const w = pl.querySelector(".md-pl.md-mus");
     if (w) mplay(w, r); else { pl.textContent = ""; pl.appendChild(frame(musSrc(r), "mus")); const nw = pl.querySelector(".md-pl"); nw.classList.toggle("md-list", !!r.l); nw.classList.toggle("md-pls", !!r.l); }
     mmark();
@@ -249,6 +254,7 @@ export function musicView(box, el, toast) {
   go.onclick = () => {
     const r = check(); if (!r) return;
     musCur = -1;
+    userPlay();
     const w = pl.querySelector(".md-pl.md-mus");
     if (w) mplay(w, r); else { pl.textContent = ""; pl.appendChild(frame(musSrc(r), "mus")); const nw = pl.querySelector(".md-pl"); nw.classList.toggle("md-list", !!r.l); nw.classList.toggle("md-pls", !!r.l); }
     mmark();
@@ -265,6 +271,18 @@ export function musicView(box, el, toast) {
     toast("⭐ " + n + " kaydedildi");
     playIdx(a.length - 1);
   };
+  // 🎧 Birlikte dinle kartı: dinleyen olunca DJ'in şarkısı bu oynatıcıda çalar
+  const tg = el("div", "");
+  const playSrc = (src) => {
+    musCur = -1;
+    const w = pl.querySelector(".md-pl.md-mus");
+    if (w) { const f = w.querySelector("iframe"); if (f) f.src = src; w.classList.remove("md-list", "md-pls"); }
+    else { pl.textContent = ""; pl.appendChild(frame(src, "mus")); }
+    mmark();
+  };
+  tgHook = null;
+  import("./birlikte.js?v=1").then((m) => { tgHook = m.mount(tg, { play: playSrc, frame: () => pl.querySelector(".md-pl.md-mus iframe"), toast }); }).catch(() => { tg.remove(); });
+  box.appendChild(tg);
   box.appendChild(head); box.appendChild(row); box.appendChild(p); box.appendChild(i); box.appendChild(nm); box.appendChild(bt); box.appendChild(pl);
   draw();
 }
