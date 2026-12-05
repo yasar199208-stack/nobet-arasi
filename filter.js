@@ -47,6 +47,7 @@ import("./tutanak.js?v=1").catch(() => {});
 import("./vardiyakoru.js?v=1").catch(() => {});
 import("./plan.js?v=1").catch(() => {});
 import("./liste.js?v=1").catch(() => {});
+import("./mesajmenu.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
