@@ -52,7 +52,7 @@ import("./altbar.js?v=1").catch(() => {});
 import("./menustil.js?v=1").catch(() => {});
 import("./gorunum.js?v=1").catch(() => {});
 import("./pusula.js?v=1").catch(() => {});
-import("./ezan.js?v=1").catch(() => {});
+import("./ezan.js?v=2").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
