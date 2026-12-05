@@ -1,6 +1,7 @@
 // 🏠 Ana ekran kartları (telefon): telefon ana ekranındaki uygulama simgeleri gibi.
 // Her kartın simgesi kendine özgü renkte, parlayan yuvarlak köşeli bir kutuda; adı altında. 5'li dizilir, son satır ortalanır.
 // Açık olan kart altın halkayla, yeni bildirimi olan kart kırmızı nabızla belirtilir. İlk açılışta kartlar sırayla belirir.
+// Sohbet başlığında: ana ekran açıkken hava rozeti gizlenir, oda adı daha az kesilir; gri kaydırma çubukları gizlenir.
 // Kurallar "html body" ile güçlendirildi: başka dosyaların (duzen.js, kurum.js) kuralları hangi sırayla yüklenirse yüklensin bunlar geçerli olur.
 // Kartların kendisine ve çalışmasına dokunmaz: yazı aynı kalır (textContent değişmez), sadece simge ile ad ayrı kutulara alınır.
 const st = document.createElement("style");
@@ -39,6 +40,13 @@ st.textContent =
   "@keyframes aeIn{from{opacity:0;transform:translateY(14px) scale(.7)}to{opacity:1;transform:none}}" +
   "@keyframes aeShine{0%,82%{left:-60%}100%{left:130%}}" +
   "@keyframes aePulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.75),0 6px 16px -4px hsla(var(--ae-h,210),85%,55%,.65)}50%{box-shadow:0 0 0 7px rgba(229,72,77,0),0 6px 16px -4px hsla(var(--ae-h,210),85%,55%,.65)}}" +
+  // Sohbet başlığı: ana ekran açıkken üstteki hava rozeti gizlenir (hava şeridi zaten ana ekranda); oda adına yer açılır
+  "html body:not(.tam) .top .hb-chip{display:none!important}" +
+  "html body .top h2#rt{font-size:19px!important;letter-spacing:-.2px!important}" +
+  "html body .top .hb-chip{padding:0 6px!important;gap:2px!important}html body .top .hb-chip i{font-size:15px!important}" +
+  // Oda listesi ve mesajlar: kenarda kalan gri kaydırma çubuğu görünmesin
+  "html body #rooms,html body .rooms,html body #log{scrollbar-width:none!important}" +
+  "html body #rooms::-webkit-scrollbar,html body .rooms::-webkit-scrollbar,html body #log::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}" +
   "@media (prefers-reduced-motion:reduce){html body .mtabs .ae-i::after,html body .mtabs.ae-in button,html body .mtabs button.mnew .ae-i{animation:none!important}}" +
   "}";
 document.head.appendChild(st);
