@@ -2,13 +2,14 @@
 // Her kartın simgesi kendine özgü renkte, parlayan yuvarlak köşeli bir kutuda; adı altında. 5'li dizilir, son satır ortalanır.
 // Açık olan kart altın halkayla, yeni bildirimi olan kart kırmızı nabızla belirtilir. İlk açılışta kartlar sırayla belirir.
 // Kartların sırası sabittir (Odalar, Mesajlar, Vardiya, Medya…), her açılışta aynı yerde durur.
+// Başlık rengi temanın yazı ve vurgu renginden gelir: açık temalarda da okunur.
 // Sohbet başlığında: ana ekran açıkken hava rozeti gizlenir, oda adı daha az kesilir; gri kaydırma çubukları gizlenir.
 // Kurallar "html body" ile güçlendirildi: başka dosyaların (duzen.js, kurum.js) kuralları hangi sırayla yüklenirse yüklensin bunlar geçerli olur.
 // Kartların kendisine ve çalışmasına dokunmaz: yazı aynı kalır (textContent değişmez), sadece simge ile ad ayrı kutulara alınır.
 const st = document.createElement("style");
 st.textContent =
   "@media (max-width:760px){" +
-  "aside .brand h1{background:linear-gradient(92deg,#fff 0%,#ffe39a 55%,#f0c24b 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;color:transparent!important}" +
+  "aside .brand h1{background:linear-gradient(92deg,var(--text,#fff) 0%,var(--text,#fff) 30%,var(--lamp,#f0c24b) 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;color:transparent!important}" +
   "html body .mtabs{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:12px 4px!important;padding:14px 8px 6px!important}" +
   "html body .mtabs button{position:relative;flex:0 0 calc((100% - 16px) / 5)!important;max-width:calc((100% - 16px) / 5)!important;min-width:0!important;min-height:0!important;grid-column:auto!important;" +
   "display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:6px;margin:0!important;padding:2px 0 0!important;" +
