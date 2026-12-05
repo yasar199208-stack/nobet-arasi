@@ -50,6 +50,7 @@ import("./liste.js?v=1").catch(() => {});
 import("./mesajmenu.js?v=1").catch(() => {});
 import("./altbar.js?v=1").catch(() => {});
 import("./menustil.js?v=1").catch(() => {});
+import("./gorunum.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
