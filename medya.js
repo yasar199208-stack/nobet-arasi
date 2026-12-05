@@ -4,8 +4,10 @@
 // Üstteki sarı şeritten her boyutta sürüklenir.
 // ↔ düğmesi pencereyi orta / küçük / çok küçük / en küçük / büyük yapar; boyut da hatırlanır.
 // TV çalarken ⏮ / ⏭ ile küçük pencereden de kanal, müzik listesinde şarkı değiştirilir.
+// ⏰ Uyku zamanlayıcısı: seçilen süre dolunca radyo, TV ve müzik kendiliğinden kapanır (1 dakika önce uyarır).
+// Kalan süre başlıktaki ⏰ düğmesinde ve küçük pencerenin sarı şeridinde görünür.
 import { view as radyo, stop, playing, setOnState } from "./medya-radyo.js?v=1";
-import { tvView, musicView, full, skip } from "./medya-tv.js?v=3";
+import { tvView, musicView, full, skip } from "./medya-tv.js?v=4";
 const $ = (i) => document.getElementById(i);
 let panel = null, body = null, tabs = {}, cur = "r", mini = null, grip = null;
 const PK = "na_medya_yer", SK = "na_medya_boy", SIZES = [230, 160, 120, 90, 300];
@@ -26,8 +28,60 @@ mst.textContent =
   ".panel.md-mini.md-xs .md-mc{gap:1px;padding:2px}.panel.md-mini.md-xs .md-mc button{padding:3px 0;font-size:12px}.panel.md-mini.md-xs .md-mc .md-up,.panel.md-mini.md-xs .md-mc .md-fsb{display:none}" +
   ".panel.md-mini.md-xxs .md-mc .md-sk{display:none!important}" +
   ".md-grip{display:none}.panel.md-mini .md-grip{display:flex;align-items:center;justify-content:center;height:18px;background:var(--lamp);color:#1a1a1a;font-size:12px;font-weight:800;letter-spacing:2px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}" +
-  ".md-pl:fullscreen .md-grip,.md-full .md-grip{display:none!important}";
+  ".md-pl:fullscreen .md-grip,.md-full .md-grip{display:none!important}" +
+  ".md-slp{padding:8px 11px!important;font-size:14px!important;font-weight:800!important;margin-left:auto;margin-right:6px;border-radius:12px!important}.md-slp.on{background:linear-gradient(135deg,#7c93ff,#5b6cf0)!important;color:#fff!important;border-color:transparent!important}" +
+  ".md-slm{position:fixed;z-index:2147480002;display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:16px;background:var(--panel,#16202c);color:var(--text,#e8eef5);border:1px solid rgba(127,150,180,.3);box-shadow:0 14px 36px rgba(0,0,0,.5);min-width:170px}" +
+  ".md-slm b{font-size:13px;padding:4px 6px 6px;opacity:.85}.md-slm button{text-align:left;padding:10px 12px!important;font-size:15px!important;border-radius:11px!important;background:rgba(127,150,180,.13)!important;border:1px solid transparent!important;color:inherit!important;font-weight:600}.md-slm button.off{color:#ff8a80!important}";
 document.head.appendChild(mst);
+// ---- ⏰ Uyku zamanlayıcısı ----
+let slpEnd = 0, slpT = 0, slpWarn = 0, slpBtn = null, slpMenu = null;
+const SLP = [15, 30, 45, 60, 90];
+function slpLeft() { return slpEnd ? Math.max(1, Math.ceil((slpEnd - Date.now()) / 60000)) : 0; }
+function slpShow() {
+  const m = slpLeft();
+  if (slpBtn) { slpBtn.textContent = m ? "⏰ " + m + " dk" : "⏰"; slpBtn.classList.toggle("on", !!m); slpBtn.title = m ? "Uyku zamanlayıcısı: " + m + " dk sonra kapanır" : "Uyku zamanlayıcısı"; }
+  if (grip) grip.textContent = m ? "• ⏰ " + m + " dk •" : "• • •";
+}
+function slpSet(min) {
+  clearInterval(slpT); slpEnd = 0; slpWarn = 0;
+  if (min) {
+    slpEnd = Date.now() + min * 60000;
+    slpT = setInterval(() => {
+      const left = slpEnd - Date.now();
+      if (left <= 0) { slpFire(); return; }
+      if (left <= 60000 && !slpWarn) { slpWarn = 1; toast("⏰ 1 dakika sonra kapanacak"); }
+      slpShow();
+    }, 10000);
+    toast("⏰ " + min + " dakika sonra kapanacak");
+  } else toast("⏰ Zamanlayıcı kapatıldı");
+  slpShow();
+}
+function slpFire() {
+  clearInterval(slpT); slpEnd = 0; slpWarn = 0;
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  try { stop(); } catch (e) {}
+  close();
+  slpShow();
+  toast("😴 Süre doldu, medya kapatıldı. İyi dinlenmeler!");
+}
+function slpClose() { if (slpMenu) { slpMenu.remove(); slpMenu = null; } }
+function slpOpen(e) {
+  e.stopPropagation();
+  if (slpMenu) { slpClose(); return; }
+  slpMenu = el("div", "md-slm");
+  slpMenu.appendChild(el("b", "", slpEnd ? "⏰ " + slpLeft() + " dk kaldı" : "⏰ Ne zaman kapansın?"));
+  SLP.forEach((m) => {
+    const b = el("button", "", m + " dakika sonra"); b.type = "button";
+    b.onclick = (x) => { x.stopPropagation(); slpClose(); slpSet(m); };
+    slpMenu.appendChild(b);
+  });
+  if (slpEnd) { const o = el("button", "off", "✕ Zamanlayıcıyı kapat"); o.type = "button"; o.onclick = (x) => { x.stopPropagation(); slpClose(); slpSet(0); }; slpMenu.appendChild(o); }
+  document.body.appendChild(slpMenu);
+  const r = slpBtn.getBoundingClientRect();
+  slpMenu.style.top = (r.bottom + 6) + "px";
+  slpMenu.style.right = Math.max(8, innerWidth - r.right) + "px";
+}
+document.addEventListener("click", (e) => { if (slpMenu && !slpMenu.contains(e.target) && e.target !== slpBtn) slpClose(); }, true);
 function el(t, c, x) {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -132,7 +186,7 @@ function hide() {
     mini.appendChild(up); mini.appendChild(fs); mini.appendChild(x);
   }
   // Sarı tutma şeridi: her boyutta buradan sürüklenir
-  if (!grip) { grip = el("div", "md-grip", "• • •"); grip.title = "Sürükleyerek taşı"; dragOn(grip); }
+  if (!grip) { grip = el("div", "md-grip", "• • •"); grip.title = "Sürükleyerek taşı"; dragOn(grip); slpShow(); }
   pl.insertBefore(grip, pl.firstChild);
   pl.appendChild(mini);
   size(curSize());
@@ -143,8 +197,10 @@ function build() {
   panel.hidden = true;
   const sheet = el("div", "sheet"), head = el("div", "sh");
   head.appendChild(el("h2", "", "📻 Medya"));
+  slpBtn = el("button", "md-slp", "⏰"); slpBtn.type = "button"; slpBtn.onclick = slpOpen; slpShow();
+  head.appendChild(slpBtn);
   const x = el("button", "", "Kapat");
-  x.type = "button"; x.onclick = hide;
+  x.type = "button"; x.onclick = () => { slpClose(); hide(); };
   head.appendChild(x); sheet.appendChild(head);
   const row = el("div", "");
   row.style.cssText = "display:flex;gap:6px;margin-bottom:10px";
