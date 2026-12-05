@@ -14,9 +14,25 @@ const CH = [
   { n: "Flash TV", id: "UCLVRGERuHdmUe10mvGvQuMw" },
   { n: "Ülke TV", id: "UCi65FGbYYj-OzJm2luB_fNQ" }
 ];
+// Videonun üstündeki ❮ ❯ okları: TV'de kanal, müzik listesinde şarkı değiştirir (tam ekranda da görünür)
+const vst = document.createElement("style");
+vst.textContent =
+  ".md-vid{position:relative}.md-ar{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:40px;height:56px;border:0!important;border-radius:10px;background:rgba(0,0,0,.45)!important;color:#fff!important;font-size:26px;font-weight:800;line-height:1;padding:0!important;opacity:.85}.md-ar.l{left:6px}.md-ar.r{right:6px}" +
+  ".md-pl:not(.md-tv):not(.md-pls) .md-ar{display:none}" +
+  ".md-pl:fullscreen .md-vid,.md-full .md-vid{width:100%;height:100%;display:flex;align-items:center;justify-content:center}.md-pl:fullscreen .md-ar,.md-full .md-ar{width:56px;height:80px;font-size:34px}" +
+  ".md-mini .md-ar{width:24px;height:36px;font-size:16px;border-radius:6px}.md-mini .md-ar.l{left:2px}.md-mini .md-ar.r{right:2px}.md-mini.md-xxs .md-ar{width:20px;height:30px;font-size:14px;border-radius:5px}";
+document.head.appendChild(vst);
+function say(m) { const t = document.getElementById("toast"); if (!t || !m) return; t.textContent = m; t.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { t.hidden = true; }, 2500); }
+// Müzik listesinde şarkı geç
+function song(d) {
+  const m = document.querySelector(".md-pl.md-mus.md-pls iframe");
+  if (!m) return "";
+  try { m.contentWindow.postMessage(JSON.stringify({ event: "command", func: d > 0 ? "nextVideo" : "previousVideo", args: [] }), "*"); } catch (e) {}
+  return d > 0 ? "⏭ Sonraki şarkı" : "⏮ Önceki şarkı";
+}
 // Oynatıcı: iframe + altında düğmeler. Panel kapanınca küçük pencerede çalmaya devam eder (medya.js).
 // TV'de ⏮ / ⏭ ile önceki / sonraki kanala geçilir; oynatıcı aynı kalır, sadece yayın değişir.
-// Müzikte YouTube kanalları / listeleri kaydedilir; ⏮ / ⏭ kayıtlı kanallar arasında geçer.
+// Müzikte YouTube kanalları / listeleri kaydedilir; ⏮ / ⏭ kayıtlı kanallar arasında, videonun üstündeki ❮ ❯ şarkılar arasında geçer.
 // Kayıtlı kanal yoksa (ya da tek kanal varsa) liste çalarken ⏮ / ⏭ önceki / sonraki şarkıya geçer.
 let curCh = -1, chBtns = [], chLabel = null;
 // Müzik: kayıtlı kanallar
@@ -37,7 +53,16 @@ function frame(src, kind) {
   f.style.cssText = "width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block";
   // YouTube oynatıcısına "dinliyorum" de: ileri/geri komutları kabul edilsin
   if (!tv) f.addEventListener("load", () => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*"); } catch (e) {} });
-  w.appendChild(f);
+  const vid = document.createElement("div"); vid.className = "md-vid";
+  vid.appendChild(f);
+  // Ekranın içinde ❮ ❯ : TV'de kanal, müzikte şarkı
+  [["❮", -1, "l"], ["❯", 1, "r"]].forEach((q) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "md-ar " + q[2]; b.textContent = q[0];
+    b.title = tv ? (q[1] > 0 ? "Sonraki kanal" : "Önceki kanal") : (q[1] > 0 ? "Sonraki şarkı" : "Önceki şarkı");
+    b.onclick = (e) => { e.stopPropagation(); say(tv ? skip(q[1]) : song(q[1])); };
+    vid.appendChild(b);
+  });
+  w.appendChild(vid);
   const bar = document.createElement("div"); bar.className = "md-bar";
   const btn = (t, fn, c) => { const b = document.createElement("button"); b.type = "button"; b.className = c || "md-fs"; b.textContent = t; b.onclick = fn; bar.appendChild(b); return b; };
   if (tv) {
@@ -72,10 +97,7 @@ export function skip(d) {
       return "";
     }
     // Değilse liste çalıyorsa şarkı değiştir
-    if (!mw.classList.contains("md-list")) return "";
-    const m = mw.querySelector("iframe");
-    try { m.contentWindow.postMessage(JSON.stringify({ event: "command", func: d > 0 ? "nextVideo" : "previousVideo", args: [] }), "*"); } catch (e) {}
-    return d > 0 ? "⏭ Sonraki şarkı" : "⏮ Önceki şarkı";
+    return song(d);
   }
   const w = document.querySelector(".md-pl.md-tv");
   if (!w || curCh < 0) return "";
@@ -148,15 +170,16 @@ function mplay(w, r) {
   const f = w.querySelector("iframe");
   if (f) f.src = musSrc(r);
   w.classList.toggle("md-list", !!r.l);
+  w.classList.toggle("md-pls", !!r.l);
 }
 // Düğmeleri ve yazıyı güncelle: kayıtlı kanal çalıyorsa ⏮ ⏭ kanal değiştirir, liste çalıyorsa şarkı
 function mmark() {
   const w = document.querySelector(".md-pl.md-mus");
   if (musRefresh) musRefresh();
   if (!w) return;
-  const a = mlist(), ch = musCur >= 0 && a.length >= 2, can = ch || w.classList.contains("md-list");
+  const a = mlist(), ch = musCur >= 0 && a.length >= 2, can = ch || w.classList.contains("md-pls");
   // Küçük penceredeki ⏮ ⏭ "md-list" sınıfına bakar (medya.js)
-  if (ch) w.classList.add("md-list");
+  w.classList.toggle("md-list", can);
   w.querySelectorAll(".md-msk").forEach((b, k) => { b.style.display = can ? "" : "none"; b.title = (ch ? (k ? "Sonraki kanal" : "Önceki kanal") : (k ? "Sonraki şarkı" : "Önceki şarkı")); });
   const tip = w.querySelector(".md-tip");
   if (tip) tip.textContent = musCur >= 0 && a[musCur] ? "🎵 " + a[musCur].n + (a.length > 1 ? "  (" + (musCur + 1) + "/" + a.length + ")" : "") : can ? "⏮ ⏭ ile şarkı geç" : "Kapatsan da küçük pencerede çalmaya devam eder";
@@ -164,7 +187,7 @@ function mmark() {
 export function musicView(box, el, toast) {
   box.textContent = "";
   musCur = -1;
-  const p = el("p", "", "YouTube ya da YouTube Music video, oynatma listesi ya da kanal (youtube.com/channel/…) linki yapıştır. ⭐ Kaydet ile kanallarına ekle; sonra listeden seçip ⏮ ⏭ ile kanallar arasında geçebilirsin. Paneli kapatınca küçük pencerede çalmaya devam eder.");
+  const p = el("p", "", "YouTube ya da YouTube Music video, oynatma listesi ya da kanal (youtube.com/channel/…) linki yapıştır. ⭐ Kaydet ile kanallarına ekle. ⏮ ⏭ kanal değiştirir, videonun üstündeki ❮ ❯ şarkı değiştirir. Paneli kapatınca küçük pencerede çalmaya devam eder.");
   p.style.cssText = "color:var(--mute);font-size:14px;margin:0 0 10px";
   // Kanallarım
   const head = el("div", ""); head.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin:0 0 6px";
@@ -180,7 +203,7 @@ export function musicView(box, el, toast) {
     if (!r.v && !r.l) { toast("Bu link çalınamıyor."); return; }
     musCur = k;
     const w = pl.querySelector(".md-pl.md-mus");
-    if (w) mplay(w, r); else { pl.textContent = ""; pl.appendChild(frame(musSrc(r), "mus")); const nw = pl.querySelector(".md-pl"); nw.classList.toggle("md-list", !!r.l); }
+    if (w) mplay(w, r); else { pl.textContent = ""; pl.appendChild(frame(musSrc(r), "mus")); const nw = pl.querySelector(".md-pl"); nw.classList.toggle("md-list", !!r.l); nw.classList.toggle("md-pls", !!r.l); }
     mmark();
   };
   const draw = () => {
@@ -227,7 +250,7 @@ export function musicView(box, el, toast) {
     const r = check(); if (!r) return;
     musCur = -1;
     const w = pl.querySelector(".md-pl.md-mus");
-    if (w) mplay(w, r); else { pl.textContent = ""; pl.appendChild(frame(musSrc(r), "mus")); pl.querySelector(".md-pl").classList.toggle("md-list", !!r.l); }
+    if (w) mplay(w, r); else { pl.textContent = ""; pl.appendChild(frame(musSrc(r), "mus")); const nw = pl.querySelector(".md-pl"); nw.classList.toggle("md-list", !!r.l); nw.classList.toggle("md-pls", !!r.l); }
     mmark();
   };
   sv.onclick = () => {
