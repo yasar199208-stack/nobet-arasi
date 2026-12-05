@@ -7,7 +7,7 @@ import("./otoban.js?v=2").catch(() => {});
 import("./belediye.js?v=2").catch(() => {});
 import("./callguard.js?v=1").catch(() => {});
 import("./renk.js?v=1").catch(() => {});
-import("./medya.js?v=1").catch(() => {});
+import("./medya.js?v=2").catch(() => {});
 import("./ilan.js?v=3").catch(() => {});
 import("./kurum.js?v=4").catch(() => {});
 import("./vcall.js?v=8").catch(() => {});
