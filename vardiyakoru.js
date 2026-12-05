@@ -4,7 +4,7 @@
 // Uygulama açılırken bir kayıt boşsa önce telefondaki, o da yoksa buluttaki yedekten kendiliğinden geri yüklenir.
 // Telefon temizleme uygulaması verileri silse, uygulamayı silip yeniden kursan ya da başka telefondan girsen bile geri gelir.
 // Yedeklenenler: vardiya takvimi ve arkadaşları, telsiz notları, nöbet defteri (fotoğraflar hariç), görev listesi,
-// devir teslim, tutanaklar, belgeler, hızlı yanıtlar, görev kodun. (Giriş-çıkış kaydı başkalarının bilgisi olduğu için yalnızca telefonda yedeklenir.)
+// devir teslim, tutanaklar, belgeler, hızlı yanıtlar, görev kodun, Müzik'teki kayıtlı YouTube kanalların (⭐ Kanallarım). (Giriş-çıkış kaydı başkalarının bilgisi olduğu için yalnızca telefonda yedeklenir.)
 // Vardiyayı bilerek silersen (Ayarlar → "Tüm vardiya verilerini sil") yedeği de silinir. Bir aracın kayıtlarını
 // uygulama açıkken silersen o aracın yedeği de güncellenir.
 import { getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -14,7 +14,7 @@ import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.
 const MAIN = "na_vardiya_v1";
 // Buluta gidenler, önem sırasıyla (yer yetmezse sondakiler bırakılır)
 const CLOUD = [MAIN, "na_defter_v1", "na_gorev_v1", "na_devir_v1", "na_tutanak_v1", "na_tutanak_ben", "na_belge_v1", "na_plan_benim",
-  "na_vardiya_ad", "na_vardiya_tel", "na_vardiya_odalar", "na_vardiya_maas", "na_telsiz_v1", "na_hizli_v1"];
+  "na_vardiya_ad", "na_vardiya_tel", "na_vardiya_odalar", "na_vardiya_maas", "na_telsiz_v1", "na_hizli_v1", "na_medya_kanal"];
 const KEYS = CLOUD.concat(["na_vardiya_grup_v1", "na_ziyaret_v1"]); // büyük grup listesi ve ziyaretçi kaydı (başkalarının bilgileri) yalnızca telefonda yedeklenir
 const DBN = "na_koru", ST = "k", FLAG = "na_koru_geri", MAXC = 480000;
 
