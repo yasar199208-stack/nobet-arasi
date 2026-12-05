@@ -1,9 +1,12 @@
 // Medya paneli: radyo, canlı TV, müzik linki.
 // TV ya da müzik çalarken panel kapatılırsa oynatıcı küçük pencereye iner ve çalmaya devam eder; uygulamada gezilebilir.
+// Küçük pencere ✥ tutamağından (ya da alttaki çubuktan) sürüklenerek ekranda istenen yere taşınır; yeri hatırlanır.
+// ↔ düğmesi pencereyi küçük / orta / büyük yapar; boyut da hatırlanır.
 import { view as radyo, stop, playing, setOnState } from "./medya-radyo.js?v=1";
 import { tvView, musicView, full } from "./medya-tv.js?v=2";
 const $ = (i) => document.getElementById(i);
 let panel = null, body = null, tabs = {}, cur = "r", mini = null;
+const PK = "na_medya_yer", SK = "na_medya_boy", SIZES = [230, 160, 300];
 const mst = document.createElement("style");
 mst.textContent =
   ".md-bar{display:flex;align-items:center;gap:10px;margin-top:8px}.md-fs{padding:8px 12px;font-size:14px;font-weight:700}.md-tip{font-size:12px;color:var(--mute)}" +
@@ -12,11 +15,11 @@ mst.textContent =
   ".md-x{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:2147480001;border:0;border-radius:10px;padding:8px 12px;background:rgba(0,0,0,.6);color:#fff;font-weight:700}" +
   ".md-pl:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}.md-pl:fullscreen iframe{width:100%!important;height:100%!important;aspect-ratio:auto!important;border-radius:0!important}.md-pl:fullscreen .md-bar,.md-pl:fullscreen .md-mc{display:none!important}" +
   ".md-mc{display:none}" +
-  ".panel.md-mini{inset:auto!important;right:10px!important;bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;width:230px!important;padding:0!important;background:transparent!important;display:block!important;z-index:50!important}" +
-  ".panel.md-mini .sheet{width:230px!important;padding:0!important;border-radius:12px!important;overflow:hidden!important;border:2px solid var(--lamp)!important;box-shadow:0 8px 24px rgba(0,0,0,.5)}" +
+  ".panel.md-mini{inset:auto!important;right:10px!important;bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;width:var(--mdw,230px)!important;padding:0!important;background:transparent!important;display:block!important;z-index:50!important}" +
+  ".panel.md-mini .sheet{width:var(--mdw,230px)!important;padding:0!important;border-radius:12px!important;overflow:hidden!important;border:2px solid var(--lamp)!important;box-shadow:0 8px 24px rgba(0,0,0,.5)}" +
   ".panel.md-mini .sheet :not(.md-pl):not(.md-pl *):not(:has(.md-pl)){display:none!important}" +
   ".panel.md-mini .md-pl iframe{border-radius:0!important}.panel.md-mini .md-bar{display:none!important}.panel.md-mini .md-pl~a{display:none!important}" +
-  ".panel.md-mini .md-mc{display:flex;gap:4px;padding:4px;background:var(--panel)}.panel.md-mini .md-mc button{flex:1;padding:6px 0;font-size:15px}";
+  ".panel.md-mini .md-mc{display:flex;gap:4px;padding:4px;background:var(--panel);touch-action:none}.panel.md-mini .md-mc button{flex:1;min-width:0;padding:6px 0;font-size:15px}.panel.md-mini.md-s .md-mc{gap:2px;padding:3px}.panel.md-mini.md-s .md-mc button{padding:4px 0;font-size:13px}.panel.md-mini .md-mc .md-drag{cursor:grab;background:rgba(240,194,75,.18)}";
 document.head.appendChild(mst);
 function el(t, c, x) {
   const e = document.createElement(t);
@@ -41,9 +44,48 @@ function show(k) {
   else if (k === "t") tvView(box, el);
   else musicView(box, el, toast);
 }
+// Küçük pencerenin yeri
+const PROPS = ["left", "top", "right", "bottom"];
+function unplace() { if (panel) PROPS.forEach((k) => panel.style.removeProperty(k)); }
+function place(x, y) {
+  const w = panel.offsetWidth || 230, h = panel.offsetHeight || 175;
+  x = Math.min(Math.max(4, x), innerWidth - w - 4); y = Math.min(Math.max(4, y), innerHeight - h - 4);
+  panel.style.setProperty("left", x + "px", "important"); panel.style.setProperty("top", y + "px", "important");
+  panel.style.setProperty("right", "auto", "important"); panel.style.setProperty("bottom", "auto", "important");
+  return [x, y];
+}
+// Boyut: 230 (orta) → 160 (küçük) → 300 (büyük)
+function size(w) {
+  panel.style.setProperty("--mdw", w + "px");
+  panel.classList.toggle("md-s", w < 200);
+  try { localStorage.setItem(SK, String(w)); } catch (e) {}
+}
+function curSize() { const w = +(localStorage.getItem(SK) || 230); return SIZES.indexOf(w) >= 0 ? w : 230; }
+function restore() { try { const p = JSON.parse(localStorage.getItem(PK) || "null"); if (p) requestAnimationFrame(() => place(p[0], p[1])); } catch (e) {} }
+// Sürükle: tutamaktan ya da çubuğun boş yerinden; 8 pikselden az kıpırdarsa dokunuş sayılır
+function dragOn(bar) {
+  let on = false, sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
+  bar.addEventListener("pointerdown", (e) => {
+    if (!panel.classList.contains("md-mini")) return;
+    const r = panel.getBoundingClientRect(); on = true; moved = false; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+    try { bar.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  bar.addEventListener("pointermove", (e) => {
+    if (!on) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 8) return;
+    moved = true; e.preventDefault();
+    const p = place(ox + dx, oy + dy);
+    try { localStorage.setItem(PK, JSON.stringify(p)); } catch (x) {}
+  });
+  const end = () => { on = false; };
+  bar.addEventListener("pointerup", end); bar.addEventListener("pointercancel", end);
+  // Sürüklemeden sonra düğmeye basılmış sayılmasın
+  bar.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+}
 // Gerçekten kapat: oynatıcıyı da durdur
 function close() {
-  if (panel) { panel.hidden = true; panel.classList.remove("md-mini"); }
+  if (panel) { panel.hidden = true; panel.classList.remove("md-mini"); unplace(); }
   if (body) body.textContent = "";
 }
 // Kapat'a basınca: TV/müzik çalıyorsa küçük pencereye in, yoksa kapat
@@ -53,8 +95,20 @@ function hide() {
   panel.classList.add("md-mini");
   if (!mini) {
     mini = el("div", "md-mc");
+    const dg = el("button", "md-drag", "✥"); dg.type = "button"; dg.title = "Sürükleyerek taşı";
+    dg.onclick = (e) => { e.stopPropagation(); };
+    mini.appendChild(dg);
+    dragOn(mini);
+    const rs = el("button", "", "↔"); rs.type = "button"; rs.title = "Pencere boyutu";
+    rs.onclick = (e) => {
+      e.stopPropagation();
+      const w = SIZES[(SIZES.indexOf(curSize()) + 1) % SIZES.length]; size(w);
+      const r = panel.getBoundingClientRect(); requestAnimationFrame(() => { const p = place(r.left, r.top); try { localStorage.setItem(PK, JSON.stringify(p)); } catch (x) {} });
+      toast(w < 200 ? "Küçük pencere" : w > 250 ? "Büyük pencere" : "Orta pencere");
+    };
+    mini.appendChild(rs);
     const up = el("button", "", "⬆"); up.type = "button"; up.title = "Büyüt";
-    up.onclick = (e) => { e.stopPropagation(); panel.classList.remove("md-mini"); };
+    up.onclick = (e) => { e.stopPropagation(); panel.classList.remove("md-mini"); unplace(); };
     const fs = el("button", "", "⛶"); fs.type = "button"; fs.title = "Tam ekran";
     fs.onclick = (e) => { e.stopPropagation(); const p = body.querySelector(".md-pl"); if (p) full(p); };
     const x = el("button", "", "✕"); x.type = "button"; x.title = "Kapat";
@@ -62,6 +116,8 @@ function hide() {
     mini.appendChild(up); mini.appendChild(fs); mini.appendChild(x);
   }
   pl.appendChild(mini);
+  size(curSize());
+  restore();
 }
 function build() {
   panel = el("div", "panel");
@@ -89,7 +145,7 @@ function build() {
 function open() {
   if (!panel) build();
   // Küçük pencerede çalıyorsa büyüt, yeniden başlatma
-  if (panel.classList.contains("md-mini")) { panel.classList.remove("md-mini"); panel.hidden = false; return; }
+  if (panel.classList.contains("md-mini")) { panel.classList.remove("md-mini"); unplace(); panel.hidden = false; return; }
   panel.hidden = false;
   show(cur);
 }
