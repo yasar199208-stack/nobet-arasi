@@ -1,44 +1,45 @@
 // 🏠 Ana ekran kartları (telefon): telefon ana ekranındaki uygulama simgeleri gibi.
 // Her kartın simgesi kendine özgü renkte, parlayan yuvarlak köşeli bir kutuda; adı altında. 5'li dizilir, son satır ortalanır.
 // Açık olan kart altın halkayla, yeni bildirimi olan kart kırmızı nabızla belirtilir. İlk açılışta kartlar sırayla belirir.
+// Kurallar "html body" ile güçlendirildi: başka dosyaların (duzen.js, kurum.js) kuralları hangi sırayla yüklenirse yüklensin bunlar geçerli olur.
 // Kartların kendisine ve çalışmasına dokunmaz: yazı aynı kalır (textContent değişmez), sadece simge ile ad ayrı kutulara alınır.
 const st = document.createElement("style");
 st.textContent =
   "@media (max-width:760px){" +
   "aside .brand h1{background:linear-gradient(92deg,#fff 0%,#ffe39a 55%,#f0c24b 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;color:transparent!important}" +
-  ".mtabs{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:12px 4px!important;padding:14px 8px 6px!important}" +
-  ".mtabs button{position:relative;flex:0 0 calc((100% - 16px) / 5)!important;max-width:calc((100% - 16px) / 5)!important;min-width:0!important;min-height:0!important;grid-column:auto!important;" +
+  "html body .mtabs{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:12px 4px!important;padding:14px 8px 6px!important}" +
+  "html body .mtabs button{position:relative;flex:0 0 calc((100% - 16px) / 5)!important;max-width:calc((100% - 16px) / 5)!important;min-width:0!important;min-height:0!important;grid-column:auto!important;" +
   "display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:6px;margin:0!important;padding:2px 0 0!important;" +
   "background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;color:var(--text)!important;font-size:12px!important;font-weight:600!important;line-height:1.15!important;white-space:normal!important;-webkit-tap-highlight-color:transparent;animation:none}" +
-  ".mtabs button:active{transform:none!important}" +
-  ".mtabs button[aria-pressed=\"true\"],.mtabs button.mnew,.mtabs button:hover,.mtabs button:focus{background:none!important;border:0!important;box-shadow:none!important;outline:0}" +
-  ".mtabs button:focus-visible .ae-i{outline:2px solid var(--lamp,#f0c24b);outline-offset:3px}" +
+  "html body .mtabs button:active{transform:none!important}" +
+  "html body .mtabs button[aria-pressed=\"true\"],html body .mtabs button.mnew,html body .mtabs button:hover,html body .mtabs button:focus{background:none!important;border:0!important;box-shadow:none!important;outline:0}" +
+  "html body .mtabs button:focus-visible .ae-i{outline:2px solid var(--lamp,#f0c24b);outline-offset:3px}" +
   // Simge kutusu
-  ".mtabs .ae-i{position:relative;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:17px;font-size:27px;line-height:1;overflow:hidden;" +
+  "html body .mtabs .ae-i{position:relative;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:17px;font-size:27px;line-height:1;overflow:hidden;" +
   "background:linear-gradient(145deg,hsl(var(--ae-h,210),82%,62%) 0%,hsl(calc(var(--ae-h,210) + 28),78%,42%) 100%);" +
   "box-shadow:0 6px 16px -4px hsla(var(--ae-h,210),85%,55%,.65),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 6px rgba(0,0,0,.18);" +
   "transition:transform .15s cubic-bezier(.3,1.6,.6,1),box-shadow .2s}" +
   // Üstte cam parıltısı
-  ".mtabs .ae-i::before{content:'';position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0));border-radius:17px 17px 40% 40%/17px 17px 12px 12px;pointer-events:none}" +
+  "html body .mtabs .ae-i::before{content:'';position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0));border-radius:17px 17px 40% 40%/17px 17px 12px 12px;pointer-events:none}" +
   // Ara sıra kayan ışık
-  ".mtabs .ae-i::after{content:'';position:absolute;top:-20%;bottom:-20%;width:40%;left:-60%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));transform:skewX(-18deg);animation:aeShine 7s ease-in-out infinite;animation-delay:calc(var(--ae-n,0) * .35s);pointer-events:none}" +
-  ".mtabs .ae-e{position:relative;z-index:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}" +
-  ".mtabs .ae-t{display:block;width:100%;padding:0 1px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);opacity:.92;letter-spacing:-.15px}" +
-  ".mtabs button:active .ae-i{transform:scale(.88)}" +
+  "html body .mtabs .ae-i::after{content:'';position:absolute;top:-20%;bottom:-20%;width:40%;left:-60%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));transform:skewX(-18deg);animation:aeShine 7s ease-in-out infinite;animation-delay:calc(var(--ae-n,0) * .35s);pointer-events:none}" +
+  "html body .mtabs .ae-e{position:relative;z-index:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}" +
+  "html body .mtabs .ae-t{display:block;width:100%;padding:0 1px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);opacity:.92;letter-spacing:-.15px}" +
+  "html body .mtabs button:active .ae-i{transform:scale(.88)}" +
   // Açık olan kart: altın halka
-  ".mtabs button[aria-pressed=\"true\"] .ae-i{box-shadow:0 0 0 2.5px var(--bg,#111a24),0 0 0 5px var(--lamp,#f0c24b),0 8px 20px -4px rgba(240,194,75,.6),inset 0 1px 0 rgba(255,255,255,.45)}" +
-  ".mtabs button[aria-pressed=\"true\"] .ae-t{color:var(--lamp,#f0c24b);opacity:1;font-weight:800}" +
+  "html body .mtabs button[aria-pressed=\"true\"] .ae-i{box-shadow:0 0 0 2.5px var(--bg,#111a24),0 0 0 5px var(--lamp,#f0c24b),0 8px 20px -4px rgba(240,194,75,.6),inset 0 1px 0 rgba(255,255,255,.45)}" +
+  "html body .mtabs button[aria-pressed=\"true\"] .ae-t{color:var(--lamp,#f0c24b);opacity:1;font-weight:800}" +
   // Yeni bildirim: kırmızı nabız
-  ".mtabs button.mnew{animation:none!important;box-shadow:none!important}" +
-  ".mtabs button.mnew .ae-i{animation:aePulse 1.5s ease-in-out infinite}" +
+  "html body .mtabs button.mnew{animation:none!important;box-shadow:none!important}" +
+  "html body .mtabs button.mnew .ae-i{animation:aePulse 1.5s ease-in-out infinite}" +
   // Okunmamış sayısı: simgenin sağ üst köşesinde
-  ".mtabs .mbadge{position:absolute!important;top:-4px!important;right:calc(50% - 34px)!important;left:auto!important;z-index:3;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e5484d!important;color:#fff!important;font-size:11.5px;font-weight:800;line-height:20px;text-align:center;border:2px solid var(--bg,#111a24);box-sizing:border-box}" +
+  "html body .mtabs .mbadge{position:absolute!important;top:-4px!important;right:calc(50% - 34px)!important;left:auto!important;z-index:3;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e5484d!important;color:#fff!important;font-size:11.5px;font-weight:800;line-height:20px;text-align:center;border:2px solid var(--bg,#111a24);box-sizing:border-box}" +
   // İlk açılışta sırayla belirme
-  ".mtabs.ae-in button{animation:aeIn .5s cubic-bezier(.2,1.4,.5,1) both;animation-delay:calc(var(--ae-n,0) * 45ms)}" +
+  "html body .mtabs.ae-in button{animation:aeIn .5s cubic-bezier(.2,1.4,.5,1) both;animation-delay:calc(var(--ae-n,0) * 45ms)}" +
   "@keyframes aeIn{from{opacity:0;transform:translateY(14px) scale(.7)}to{opacity:1;transform:none}}" +
   "@keyframes aeShine{0%,82%{left:-60%}100%{left:130%}}" +
   "@keyframes aePulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.75),0 6px 16px -4px hsla(var(--ae-h,210),85%,55%,.65)}50%{box-shadow:0 0 0 7px rgba(229,72,77,0),0 6px 16px -4px hsla(var(--ae-h,210),85%,55%,.65)}}" +
-  "@media (prefers-reduced-motion:reduce){.mtabs .ae-i::after,.mtabs.ae-in button,.mtabs button.mnew .ae-i{animation:none!important}}" +
+  "@media (prefers-reduced-motion:reduce){html body .mtabs .ae-i::after,html body .mtabs.ae-in button,html body .mtabs button.mnew .ae-i{animation:none!important}}" +
   "}";
 document.head.appendChild(st);
 
