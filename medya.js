@@ -2,8 +2,9 @@
 // TV ya da müzik çalarken panel kapatılırsa oynatıcı küçük pencereye iner ve çalmaya devam eder; uygulamada gezilebilir.
 // Küçük pencere ✥ tutamağından (ya da alttaki çubuktan) sürüklenerek ekranda istenen yere taşınır; yeri hatırlanır.
 // ↔ düğmesi pencereyi küçük / orta / büyük yapar; boyut da hatırlanır.
+// TV çalarken ⏮ / ⏭ ile küçük pencereden de kanal, müzik listesinde şarkı değiştirilir.
 import { view as radyo, stop, playing, setOnState } from "./medya-radyo.js?v=1";
-import { tvView, musicView, full } from "./medya-tv.js?v=2";
+import { tvView, musicView, full, skip } from "./medya-tv.js?v=3";
 const $ = (i) => document.getElementById(i);
 let panel = null, body = null, tabs = {}, cur = "r", mini = null;
 const PK = "na_medya_yer", SK = "na_medya_boy", SIZES = [230, 160, 300];
@@ -19,7 +20,8 @@ mst.textContent =
   ".panel.md-mini .sheet{width:var(--mdw,230px)!important;padding:0!important;border-radius:12px!important;overflow:hidden!important;border:2px solid var(--lamp)!important;box-shadow:0 8px 24px rgba(0,0,0,.5)}" +
   ".panel.md-mini .sheet :not(.md-pl):not(.md-pl *):not(:has(.md-pl)){display:none!important}" +
   ".panel.md-mini .md-pl iframe{border-radius:0!important}.panel.md-mini .md-bar{display:none!important}.panel.md-mini .md-pl~a{display:none!important}" +
-  ".panel.md-mini .md-mc{display:flex;gap:4px;padding:4px;background:var(--panel);touch-action:none}.panel.md-mini .md-mc button{flex:1;min-width:0;padding:6px 0;font-size:15px}.panel.md-mini.md-s .md-mc{gap:2px;padding:3px}.panel.md-mini.md-s .md-mc button{padding:4px 0;font-size:13px}.panel.md-mini .md-mc .md-drag{cursor:grab;background:rgba(240,194,75,.18)}";
+  ".panel.md-mini .md-mc{display:flex;gap:4px;padding:4px;background:var(--panel);touch-action:none}.panel.md-mini .md-mc button{flex:1;min-width:0;padding:6px 0;font-size:15px}.panel.md-mini.md-s .md-mc{gap:2px;padding:3px}.panel.md-mini.md-s .md-mc button{padding:4px 0;font-size:13px}.panel.md-mini .md-mc .md-drag{cursor:grab;background:rgba(240,194,75,.18)}" +
+  ".panel.md-mini .md-mc .md-sk{display:none}.panel.md-mini .md-tv .md-mc .md-sk,.panel.md-mini .md-list .md-mc .md-sk{display:block}.panel.md-mini.md-s .md-mc .md-drag{display:none}";
 document.head.appendChild(mst);
 function el(t, c, x) {
   const e = document.createElement(t);
@@ -95,6 +97,12 @@ function hide() {
   panel.classList.add("md-mini");
   if (!mini) {
     mini = el("div", "md-mc");
+    // Önceki / sonraki kanal ya da şarkı (TV ya da müzik listesi çalarken görünür)
+    [["⏮", -1, "Önceki"], ["⏭", 1, "Sonraki"]].forEach((q) => {
+      const b = el("button", "md-sk", q[0]); b.type = "button"; b.title = q[2];
+      b.onclick = (e) => { e.stopPropagation(); const n = skip(q[1]); if (n) toast(n); };
+      mini.appendChild(b);
+    });
     const dg = el("button", "md-drag", "✥"); dg.type = "button"; dg.title = "Sürükleyerek taşı";
     dg.onclick = (e) => { e.stopPropagation(); };
     mini.appendChild(dg);
