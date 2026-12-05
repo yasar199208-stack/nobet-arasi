@@ -20,6 +20,7 @@ vst.textContent =
   ".md-vid{position:relative}.md-ar{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:40px;height:56px;border:0!important;border-radius:10px;background:rgba(0,0,0,.45)!important;color:#fff!important;font-size:26px;font-weight:800;line-height:1;padding:0!important;opacity:.85}.md-ar.l{left:6px}.md-ar.r{right:6px}" +
   ".md-pl:not(.md-tv):not(.md-pls) .md-ar{display:none}" +
   ".md-pl:fullscreen .md-vid,.md-full .md-vid{width:100%;height:100%;display:flex;align-items:center;justify-content:center}.md-pl:fullscreen .md-ar,.md-full .md-ar{width:56px;height:80px;font-size:34px}" +
+  ".md-bar{flex-wrap:wrap}.md-rel{background:linear-gradient(135deg,rgba(255,122,162,.22),rgba(124,147,255,.22))!important}" +
   ".md-mini .md-ar{width:24px;height:36px;font-size:16px;border-radius:6px}.md-mini .md-ar.l{left:2px}.md-mini .md-ar.r{right:2px}.md-mini.md-xxs .md-ar{width:20px;height:30px;font-size:14px;border-radius:5px}";
 document.head.appendChild(vst);
 function say(m) { const t = document.getElementById("toast"); if (!t || !m) return; t.textContent = m; t.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { t.hidden = true; }, 2500); }
@@ -33,6 +34,7 @@ function song(d) {
 // Oynatıcı: iframe + altında düğmeler. Panel kapanınca küçük pencerede çalmaya devam eder (medya.js).
 // TV'de ⏮ / ⏭ ile önceki / sonraki kanala geçilir; oynatıcı aynı kalır, sadece yayın değişir.
 // Müzikte YouTube kanalları / listeleri kaydedilir; ⏮ / ⏭ kayıtlı kanallar arasında, videonun üstündeki ❮ ❯ şarkılar arasında geçer.
+// 🔀 Benzerleri: çalan şarkıdan YouTube'un "Mix" listesini başlatır; benzer şarkılar sırayla çalar, liste bitmez.
 // 🎧 Birlikte dinle: Müzik'in en üstünde; çalan şarkı arkadaşlarla aynı anda dinlenir (birlikte.js).
 // Kayıtlı kanal yoksa (ya da tek kanal varsa) liste çalarken ⏮ / ⏭ önceki / sonraki şarkıya geçer.
 let curCh = -1, chBtns = [], chLabel = null;
@@ -42,6 +44,33 @@ let musCur = -1, musRefresh = null;
 // 🎧 Birlikte dinle (birlikte.js): yüklenemezse müzik yine çalışır
 let tgHook = null;
 const userPlay = () => { if (tgHook) try { tgHook.userPlay(); } catch (e) {} };
+// Müzik oynatıcısında şu an çalan video (YouTube'un gönderdiği bilgiden; yoksa linkten)
+let nowVid = { id: "", src: "" };
+window.addEventListener("message", (e) => {
+  const f = document.querySelector(".md-pl.md-mus iframe");
+  if (!f || e.source !== f.contentWindow) return;
+  let d = e.data;
+  try { if (typeof d === "string") d = JSON.parse(d); } catch (x) { return; }
+  const v = d && d.info && d.info.videoData && d.info.videoData.video_id;
+  if (v) nowVid = { id: v, src: f.src };
+});
+function curVid(f) {
+  if (nowVid.id && nowVid.src === f.src) return nowVid.id;
+  const m = /\/embed\/([A-Za-z0-9_-]{11})/.exec(f.src || "");
+  return m && m[1] !== "videoseries" ? m[1] : "";
+}
+// 🔀 Çalan şarkıya benzeyenleri çal (YouTube Mix: list=RD + video)
+export function similar() {
+  const w = document.querySelector(".md-pl.md-mus"), f = w && w.querySelector("iframe");
+  if (!f) return "";
+  const v = curVid(f);
+  if (!v) return "Önce şarkı çalmaya başlasın, sonra tekrar dene.";
+  musCur = -1;
+  userPlay();
+  mplay(w, { v, l: "RD" + v });
+  mmark();
+  return "🔀 Benzer şarkılar çalıyor · ❮ ❯ ile geç";
+}
 function mlist() { try { const a = JSON.parse(localStorage.getItem(MK) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function msave(a) { try { localStorage.setItem(MK, JSON.stringify(a)); } catch (e) {} }
 function frame(src, kind) {
@@ -76,6 +105,7 @@ function frame(src, kind) {
     btn("⏮", () => skip(-1), "md-fs md-msk").title = "Önceki";
     btn("⏭", () => skip(1), "md-fs md-msk").title = "Sonraki";
   }
+  if (!tv) btn("🔀 Benzerleri", () => say(similar()), "md-fs md-rel").title = "Bu şarkıya benzeyenleri sırayla çal";
   btn("⛶ Tam ekran", () => full(w));
   const tip = document.createElement("span"); tip.className = "md-tip";
   if (tv) chLabel = tip;
@@ -191,7 +221,7 @@ function mmark() {
 export function musicView(box, el, toast) {
   box.textContent = "";
   musCur = -1;
-  const p = el("p", "", "YouTube ya da YouTube Music video, oynatma listesi ya da kanal (youtube.com/channel/…) linki yapıştır. ⭐ Kaydet ile kanallarına ekle. ⏮ ⏭ kanal değiştirir, videonun üstündeki ❮ ❯ şarkı değiştirir. Paneli kapatınca küçük pencerede çalmaya devam eder.");
+  const p = el("p", "", "YouTube ya da YouTube Music video, oynatma listesi ya da kanal (youtube.com/channel/…) linki yapıştır. ⭐ Kaydet ile kanallarına ekle. ⏮ ⏭ kanal değiştirir, videonun üstündeki ❮ ❯ şarkı değiştirir. 🔀 Benzerleri çalan şarkıya benzeyenleri sırayla çalar. Paneli kapatınca küçük pencerede çalmaya devam eder.");
   p.style.cssText = "color:var(--mute);font-size:14px;margin:0 0 10px";
   // Kanallarım
   const head = el("div", ""); head.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin:0 0 6px";
