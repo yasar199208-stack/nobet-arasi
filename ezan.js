@@ -2,7 +2,7 @@
 // "Ezan bildirimi" açıksa vakit girince uygulamanın içinde üstte kart çıkar, kısa bir ses ve titreşim olur;
 // uygulama arka plandaysa (ama kapatılmamışsa) telefon bildirimi de gelir. Vakitten 5-10-15 dk önce hatırlatma seçilebilir.
 // Uyarı sesi: sessiz, kısa zil ya da 🕌 ezan sesi. Ezan sesi telefondan seçilen bir ses dosyasıdır (yalnızca bu telefonda saklanır);
-// seçilmemişse sitede "ezan.mp3" varsa o çalınır. Ezan okunurken üstteki kartta ⏹ (durdur) düğmesi çıkar.
+// seçilmemişse sitedeki seslerden (SITE listesi) seçilen çalınır. Ezan okunurken üstteki kartta ⏹ (durdur) düğmesi çıkar.
 // Vakitler Diyanet yöntemiyle telefonda hesaplanır (imsak 18°, yatsı 17°, Diyanet temkinleri); resmi takvimle en fazla 1-2 dk fark olabilir.
 // Konum yalnızca bu telefonda saklanır. Şehir aramada yalnızca yazdığın isim Open-Meteo'ya gider.
 const KEY = "na_ezan_v1", FK = "na_ezan_son";
@@ -129,13 +129,26 @@ function idb(mode, fn) {
 }
 const getOwn = () => idb("readonly", (s) => s.get("ses")).catch(() => null);
 const setOwn = (v) => idb("readwrite", (s) => (v ? s.put(v, "ses") : s.delete("ses")));
-let siteOk = null;
-async function hasSite() {
-  if (siteOk !== null) return siteOk;
-  try { const r = await fetch("ezan.mp3", { method: "HEAD", cache: "no-store" }); siteOk = r.ok && !/text\/html/.test(r.headers.get("content-type") || ""); }
-  catch (e) { siteOk = false; }
-  return siteOk;
+// Sitedeki hazır sesler (GitHub'a yüklenen dosyalar); olmayanlar listede görünmez
+const SITE = [
+  { f: "ElevenLabs_audio_elevenlabs-v4_Ezan vakti geld_2026-12-05T20_11_25.mp3", n: "Ezan vakti geldi (2,5 dk)" },
+  { f: "ElevenLabs_audio_elevenlabs-v4_[resonant, sole_2026-12-05T20_01_45.mp3", n: "Kısa ezan sesi (4 sn)" },
+  { f: "ElevenLabs_audio_elevenlabs-v4_Namaz vakti gel_2026-12-05T20_00_32.mp3", n: "Namaz vakti geldi (1 sn)" },
+  { f: "ezan.mp3", n: "Ezan (ezan.mp3)" }
+];
+const url = (f) => f.split("/").map(encodeURIComponent).join("/");
+let siteList = null;
+async function sites() {
+  if (siteList) return siteList;
+  const ok = await Promise.all(SITE.map(async (x) => {
+    try { const r = await fetch(url(x.f), { method: "HEAD", cache: "no-store" }); return r.ok && !/text\/html/.test(r.headers.get("content-type") || ""); }
+    catch (e) { return false; }
+  }));
+  siteList = SITE.filter((x, i) => ok[i]);
+  return siteList;
 }
+// Seçili site sesi (seçilmemişse listedeki ilk ses)
+async function siteSel() { const l = await sites(), c = cfg(); return l.find((x) => x.f === c.ss) || l[0] || null; }
 let au = null, auUrl = "";
 function stopEzan() {
   if (au) { try { au.pause(); } catch (e) {} au = null; }
@@ -148,7 +161,7 @@ async function playEzan() {
   const own = await getOwn();
   let src = "";
   if (own && own.blob) { auUrl = URL.createObjectURL(own.blob); src = auUrl; }
-  else if (await hasSite()) src = "ezan.mp3";
+  else { const s = await siteSel(); if (s) src = url(s.f); }
   if (!src) return false;
   au = new Audio(src); au.preload = "auto";
   au.onended = () => stopEzan();
@@ -355,12 +368,23 @@ function openEzan() {
       });
       sbox.textContent = "";
       if (c3.snd !== 2) return;
-      const own = await getOwn(), site = own ? false : await hasSite();
+      const own = await getOwn(), list = await sites(), cur = await siteSel(), site = own ? false : !!cur;
       const info = E("div", "font-size:13.5px;margin-bottom:8px");
-      info.textContent = own ? "🎵 " + (own.n || "Seçtiğin ses") : site ? "🎵 Uygulamanın ezan sesi" : "Henüz ezan sesi seçilmedi. Telefonundaki bir ezan ses dosyasını (mp3) seç.";
+      info.textContent = own ? "🎵 Kendi sesin: " + (own.n || "seçtiğin ses") : site ? "Uygulamanın seslerinden birini seç:" : "Henüz ezan sesi yok. Telefonundaki bir ezan ses dosyasını (mp3) seç.";
       sbox.appendChild(info);
+      // Uygulamanın hazır sesleri
+      if (!own && list.length) {
+        const sl = E("div"); sl.className = "na-chips"; sl.style.marginBottom = "10px";
+        list.forEach((x) => {
+          const xb = E("button", "", (cur && cur.f === x.f ? "✓ " : "") + x.n); xb.type = "button"; xb.className = "na-chip";
+          if (cur && cur.f === x.f) { xb.style.borderColor = "var(--lamp,#f0c24b)"; xb.style.fontWeight = "800"; }
+          xb.onclick = async () => { const c4 = cfg(); c4.ss = x.f; setCfg(c4); stopEzan(); await drawSnd(); const ok = await playEzan(); if (ok) { au.addEventListener("ended", drawSnd); drawSnd(); } };
+          sl.appendChild(xb);
+        });
+        sbox.appendChild(sl);
+      }
       const r = E("div"); r.className = "na-row"; r.style.flexWrap = "wrap";
-      const pk = E("button", BS + ";flex:1", own || site ? "📁 Başka ses seç" : "📁 Ezan sesi seç"); pk.type = "button"; pk.onclick = () => fin.click();
+      const pk = E("button", BS + ";flex:1", own ? "📁 Başka ses seç" : "📁 Kendi sesimi seç"); pk.type = "button"; pk.onclick = () => fin.click();
       r.appendChild(pk);
       if (own || site) {
         const pl = E("button", BS + ";flex:1", au ? "⏹ Durdur" : "▶ Dinle"); pl.type = "button";
