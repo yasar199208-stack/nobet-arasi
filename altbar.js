@@ -84,7 +84,8 @@ function open() {
     const ic = E("span", "nab-i"); ic.style.setProperty("--h", String(hue));
     ic.appendChild(E("b", "", (b.textContent || "•").trim().slice(0, 3)));
     t.appendChild(ic); t.appendChild(E("span", "", name));
-    t.onclick = (e) => { e.preventDefault(); close(); b.click(); };
+    // Dokunuş bitince bas: GIF gibi "dışarı dokununca kapan" pencereler hemen kapanmasın
+    t.onclick = (e) => { e.preventDefault(); e.stopPropagation(); close(); setTimeout(() => b.click(), 0); };
     g.appendChild(t);
   });
   sheet.appendChild(g);
