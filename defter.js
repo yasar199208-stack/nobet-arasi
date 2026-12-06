@@ -222,6 +222,8 @@ function openDevir() {
     lines.push("Devreden: " + (U.nick() || "-") + (D.to ? " → Devralan: " + D.to : ""), "");
     D.items.forEach((it) => lines.push(MARK[it.s] + " " + it.t.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "")));
     if (D.note.trim()) lines.push("", "📝 Notlar: " + D.note.trim());
+    // Diğer araçlardan eklenenler (🔑 dışarıdaki zimmetler, 📌 nokta notları)
+    (window.NA_DEVIR_EXTRA || []).forEach((f) => { try { const x = f(); if (x) lines.push("", x); } catch (e) {} });
     if (D.withLog) {
       const since = Date.now() - 16 * 3600000;
       const ns = notes().filter((n) => n.at >= since).sort((x, y) => x.at - y.at);
