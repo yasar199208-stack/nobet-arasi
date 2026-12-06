@@ -2,8 +2,11 @@
 // Araçlar: her kartın kendine özgü renkte parlayan simge kutusu ve hafif renkli zemini olur; bölüm başlıkları sadeleşir.
 // Medya: sekmeler kayan bir anahtar gibi, TV kanalları ve kayıtlı kanallar renkli çip, radyolar simgeli satır olur.
 // Düğmelerin yeri, yazısı ve çalışması değişmez; yalnızca görünüşleri değişir. Renkler temadan gelir, açık temalarda da okunur.
+// Araçlardaki ana düğmelerin (➕ Deftere yaz, ▶ Başlat…) yazı rengi temaya uyar: koyu lambalı açık temalarda beyaz yazı.
 const st = document.createElement("style");
 st.textContent =
+  // ---- Ana düğmeler: lamba renginin üstündeki yazı temaya göre açık ya da koyu olur (Beyaz gibi temalarda siyah üstüne siyah olmasın) ----
+  "html body .na-pri,html body [style*='background: var(--lamp'][style*='color: rgb(17, 17, 17)']{color:var(--lamp-ink,#111)!important}" +
   // ---- 🧰 Nöbet araçları ----
   "html body .na-ov .gr-sec{font-size:12px!important;font-weight:800!important;letter-spacing:.6px;text-transform:uppercase;color:var(--mute,#8da0b6)!important;margin:16px 4px 8px!important;opacity:.9}" +
   "html body .na-ov .na-grid{gap:10px!important}" +
