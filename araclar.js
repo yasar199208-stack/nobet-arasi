@@ -87,10 +87,11 @@ window.NA_UI = { E: E, BS: BS, IS: IS, toast: toast, nick: nick, wa: wa, page: p
 // Araçlar sayfası: kartlar gruplara ayrılır; kullanılmayan kartlar "✏️ Kartları düzenle" ile gizlenebilir
 const HK = "na_araclar_gizli";
 const GROUPS = [
-  ["🛡️ Nöbet", ["gorev", "devriye", "defter", "sesnot", "ziyaret", "devir", "fener", "gece", "hava", "pusula"]],
+  ["🚨 Güvenlik ve acil durum", ["olay", "salarm", "supheli", "kayip", "iyiyim", "siren", "rehber", "damga", "tatbikat"]],
+  ["🛡️ Nöbet", ["gorev", "devriye", "defter", "sesnot", "ziyaret", "anahtar", "nokta", "devir", "fener", "gece", "hava", "pusula"]],
   ["🕌 İbadet", ["ezan", "dini"]],
   ["📒 Kayıt ve belgeler", ["tutanak", "rapor", "belge", "yedek"]],
-  ["💚 Sağlık ve gelişim", ["uyku", "su", "sinav"]],
+  ["💚 Sağlık ve gelişim", ["uyku", "su", "uyanik", "sinav"]],
   ["⚙️ Ayarlar", ["sessiz", "kilit"]]
 ];
 function hidden() { try { const a = JSON.parse(localStorage.getItem(HK)); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
