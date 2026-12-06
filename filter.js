@@ -25,7 +25,7 @@ import("./kaydir.js?v=1").catch(() => {});
 import("./boyut.js?v=1").catch(() => {});
 import("./hizli.js?v=1").catch(() => {});
 import("./baglanti.js?v=1").catch(() => {});
-import("./araclar.js?v=3").catch(() => {});
+import("./araclar.js?v=4").catch(() => {});
 import("./defter.js?v=2").catch(() => {});
 import("./devriye.js?v=1").catch(() => {});
 import("./hava.js?v=1").catch(() => {});
@@ -51,8 +51,8 @@ import("./mesajmenu.js?v=1").catch(() => {});
 import("./altbar.js?v=1").catch(() => {});
 import("./menustil.js?v=1").catch(() => {});
 import("./gorunum.js?v=2").catch(() => {});
-import("./pusula.js?v=1").catch(() => {});
-import("./ezan.js?v=3").catch(() => {});
+import("./pusula.js?v=2").catch(() => {});
+import("./ezan.js?v=4").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
