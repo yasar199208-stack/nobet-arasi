@@ -42,7 +42,7 @@ import("./havabar.js?v=3").catch(() => {});
 import("./menuduzen.js?v=1").catch(() => {});
 import("./anaekran.js?v=1").catch(() => {});
 import("./gorev.js?v=1").catch(() => {});
-import("./sesnot.js?v=1").catch(() => {});
+import("./sesnot.js?v=2").catch(() => {});
 import("./tutanak.js?v=1").catch(() => {});
 import("./vardiyakoru.js?v=1").catch(() => {});
 import("./plan.js?v=1").catch(() => {});
