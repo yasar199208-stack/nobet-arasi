@@ -2,7 +2,8 @@
 // Anons normal bir mesaj olarak gider (küfür filtresi, hız sınırı ve oda bildirimi aynen çalışır); sohbette kırmızı kart olarak görünür.
 // Kartta "👀 Gördüm" (yer bildir) ve "✅ Bulundu" düğmeleri var. Bulundu denince kart yeşile döner, üstteki uyarı şeridi kalkar.
 // Aktif (bulunmamış, 12 saatten yeni) anonslar sohbetin üstünde kırmızı şeritte durur.
-// Fotoğraf bu formdan gönderilmez: fotoğraf varsa sohbete normal 📷 Fotoğraf düğmesiyle gönderilir (denetimden geçer).
+// 📷 Fotoğraf eklenebilir: anonstan hemen sonra uygulamanın kendi fotoğraf gönderme yoluyla gider
+// (küçültme ve uygunsuz içerik denetimi, sohbetteki her fotoğraf gibi aynen uygulanır).
 // Hiçbir şey ayrıca saklanmaz; anons sohbetteki mesajın kendisidir. Gönderilen anons nöbet defterine de not düşülür.
 const MARK = "🚨 KAYIP", FOUND = "✅ BULUNDU", SEEN = "👀 GÖRÜLDÜ";
 const KINDS = [["c", "👦 Çocuk"], ["a", "👤 Yetişkin"], ["o", "👴 Yaşlı"], ["e", "♿ Engelli / hasta"]];
@@ -37,6 +38,7 @@ st.textContent =
   ".kp-room{padding:10px 12px;border-radius:12px;background:rgba(229,57,53,.12);border:1px solid rgba(229,57,53,.35);font-size:14px;margin-bottom:12px}" +
   ".kp-lab{font-size:14px;font-weight:700;margin:12px 0 6px}" +
   ".kp-pre{white-space:pre-wrap;font-size:14px;line-height:1.45;padding:10px 12px;border-radius:12px;border:1px dashed rgba(255,90,90,.6);background:rgba(229,57,53,.07)}" +
+  ".kp-ph{display:flex;align-items:center;gap:10px;margin-top:4px}.kp-ph img{width:84px;height:84px;object-fit:cover;border-radius:12px;border:2px solid rgba(255,90,90,.6)}" +
   ".kp-go{width:100%;margin-top:14px;border:0!important;border-radius:14px!important;padding:14px!important;font-size:16.5px!important;font-weight:900!important;background:linear-gradient(135deg,#c62828,#e53935)!important;color:#fff!important}";
 document.head.appendChild(st);
 
@@ -53,6 +55,24 @@ function sendText(text) {
 }
 const roomName = () => (($("rt") || {}).textContent || "").trim();
 const chatOpen = () => { const f = $("sf"); return !!(f && f.offsetParent !== null && roomName()); };
+
+// 📷 Fotoğrafı uygulamanın kendi fotoğraf yolundan gönder (media.js: küçültme + denetim + gönderme)
+function sendPhoto(file) {
+  const pb = document.querySelector("#sf button.phb");
+  if (!pb) return false;
+  let cap = null;
+  const orig = HTMLInputElement.prototype.click;
+  // Fotoğraf düğmesinin açtığı dosya kutusunu yakala (seçim penceresi açılmadan)
+  HTMLInputElement.prototype.click = function () { if (this.type === "file" && !cap) { cap = this; return; } return orig.call(this); };
+  try { pb.click(); } catch (e) {} finally { HTMLInputElement.prototype.click = orig; }
+  if (!cap) return false;
+  try {
+    const dt = new DataTransfer(); dt.items.add(file);
+    cap.files = dt.files;
+    cap.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  } catch (e) { return false; }
+}
 
 // ---- Anons metni: "🚨 KAYIP ÇOCUK · … · … #K-ID" ----
 function parse(t) {
@@ -204,8 +224,31 @@ function openForm() {
   lab("📍 Son görüldüğü yer *"); const yer = field("yer", "ör. B girişi, oyun alanı yanı", 80);
   lab("🕐 Son görüldüğü saat"); field("saat", "ör. 14:20", 10, "time");
   lab("ℹ️ Ek bilgi (isteğe bağlı)"); field("ek", "ör. Adı Ali, Türkçe bilmiyor, annesi danışmada", 90);
+  // 📷 Fotoğraf (isteğe bağlı)
+  lab("📷 Fotoğraf (isteğe bağlı)");
+  let photo = null, purl = "";
+  const fin = E("input"); fin.type = "file"; fin.accept = "image/*"; fin.style.display = "none"; b.appendChild(fin);
+  const phw = E("div"); phw.className = "kp-ph"; b.appendChild(phw);
+  const drawPh = () => {
+    phw.textContent = "";
+    if (photo) {
+      const im = E("img"); im.src = purl; im.alt = "Seçilen fotoğraf"; phw.appendChild(im);
+      const ch = E("button", BS, "🔄 Değiştir"); ch.type = "button"; ch.onclick = () => fin.click(); phw.appendChild(ch);
+      const rm = E("button", BS, "✕"); rm.type = "button"; rm.title = "Fotoğrafı kaldır"; rm.onclick = () => { if (purl) URL.revokeObjectURL(purl); photo = null; purl = ""; drawPh(); }; phw.appendChild(rm);
+    } else {
+      const pk = E("button", BS + ";width:100%", "📷 Fotoğraf seç"); pk.type = "button"; pk.onclick = () => fin.click(); phw.appendChild(pk);
+    }
+  };
+  fin.onchange = () => {
+    const f = fin.files && fin.files[0]; fin.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type) || f.type === "image/gif") { U.toast("Lütfen bir fotoğraf seç (GIF olmaz)."); return; }
+    if (purl) URL.revokeObjectURL(purl);
+    photo = f; purl = URL.createObjectURL(f); drawPh();
+  };
+  drawPh();
   const note = E("p", "margin:10px 0 0"); note.className = "na-mute";
-  note.textContent = "Fotoğraf varsa anonstan sonra sohbete normal 📷 Fotoğraf düğmesiyle gönder. Tam ad-soyad, adres ya da telefon numarası yazma.";
+  note.textContent = "Fotoğraf anonsun hemen altına gider; sohbetteki her fotoğraf gibi küçültülür ve otomatik denetimden geçer. Tam ad-soyad, adres ya da telefon numarası yazma.";
   b.appendChild(note);
   lab("Önizleme");
   const pv = E("div"); pv.className = "kp-pre"; b.appendChild(pv);
@@ -229,11 +272,13 @@ function openForm() {
     if (!v.kiy.trim()) { U.toast("Kıyafetini ya da görünüşünü yaz."); kiy.focus(); return; }
     if (!v.yer.trim()) { U.toast("Son görüldüğü yeri yaz."); yer.focus(); return; }
     if (!confirm(room + " sohbetine kayıp anonsu gönderilsin mi?")) return;
-    const t = build();
+    const t = build(), ph = photo;
     pg.close(false);
     setTimeout(() => {
       if (!sendText(t)) { U.toast("Anons gönderilemedi. Sohbeti açıp tekrar dene."); return; }
       U.toast("🚨 Anons gönderildi. Bulununca kartta ✅ Bulundu'ya bas.");
+      // Fotoğraf anonsun hemen arkasından (mesaj hız sınırına takılmasın diye biraz bekleyerek)
+      if (ph) setTimeout(() => { if (!sendPhoto(ph)) U.toast("Fotoğraf gönderilemedi. Sohbete 📷 Fotoğraf düğmesiyle ayrıca gönder."); else U.toast("📷 Fotoğraf denetleniyor ve gönderiliyor…"); }, 3500);
       try { if (window.NA_DEFTER_ADD) window.NA_DEFTER_ADD("🚨 Kayıp anonsu verildi (" + room + "): " + t.replace(/ #K-.*$/, "").replace(MARK + " ", "")); } catch (e) {}
       id = newId();
     }, 350);
