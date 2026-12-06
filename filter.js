@@ -54,6 +54,9 @@ import("./gorunum.js?v=2").catch(() => {});
 import("./pusula.js?v=2").catch(() => {});
 import("./ezan.js?v=4").catch(() => {});
 import("./kayip.js?v=2").catch(() => {});
+import("./iyiyim.js?v=1").catch(() => {});
+import("./damga.js?v=1").catch(() => {});
+import("./siren.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
