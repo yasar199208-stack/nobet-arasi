@@ -50,7 +50,7 @@ import("./liste.js?v=1").catch(() => {});
 import("./mesajmenu.js?v=1").catch(() => {});
 import("./altbar.js?v=1").catch(() => {});
 import("./menustil.js?v=1").catch(() => {});
-import("./gorunum.js?v=1").catch(() => {});
+import("./gorunum.js?v=2").catch(() => {});
 import("./pusula.js?v=1").catch(() => {});
 import("./ezan.js?v=3").catch(() => {});
 
