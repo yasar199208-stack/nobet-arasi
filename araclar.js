@@ -23,7 +23,7 @@ st.textContent =
   ".na-mute{color:var(--mute,#8da0b6);font-size:13.5px;line-height:1.5}" +
   ".na-card{border:1px solid var(--line,#333);border-radius:14px;padding:12px;margin-bottom:10px}" +
   ".na-row{display:flex;align-items:center;gap:8px}" +
-  ".na-pri{background:var(--lamp,#f0c24b)!important;color:#111!important;border-color:var(--lamp,#f0c24b)!important;font-weight:700}" +
+  ".na-pri{background:var(--lamp,#f0c24b)!important;color:var(--lamp-ink,#111)!important;border-color:var(--lamp,#f0c24b)!important;font-weight:700}" +
   ".na-wa{background:#25d366!important;color:#05300f!important;border:0!important;font-weight:700}" +
   ".na-chip{flex:none;border:1px solid var(--line,#333);background:transparent;color:inherit;border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}" +
   ".na-chips{display:flex;flex-wrap:wrap;gap:7px}" +
@@ -46,8 +46,10 @@ function wa(text, num) {
 }
 
 // Tam ekran sayfa: telefonun geri tuşu da kapatır
+// İç içe sayfada (ör. Ezan vakitleri → Pusula) ← Geri'ye basınca sadece üstteki kapansın: kendi history.back()'imizin olayı atlanır
 const stack = [];
-addEventListener("popstate", () => { const p = stack[stack.length - 1]; if (p) p.close(true); });
+let skipPop = 0;
+addEventListener("popstate", () => { if (skipPop > 0) { skipPop--; return; } const p = stack[stack.length - 1]; if (p) p.close(true); });
 function page(title, onClose) {
   const ov = E("div"); ov.className = "na-ov";
   const top = E("div"); top.className = "na-top";
@@ -65,7 +67,7 @@ function page(title, onClose) {
       const i = stack.indexOf(p); if (i >= 0) stack.splice(i, 1);
       try { ov.remove(); } catch (e) {}
       try { onClose && onClose(); } catch (e) {}
-      if (!fromPop) { try { history.back(); } catch (e) {} }
+      if (!fromPop) { try { skipPop++; history.back(); setTimeout(() => { skipPop = 0; }, 1500); } catch (e) {} }
     }
   };
   bk.onclick = () => p.close(false);
@@ -85,7 +87,8 @@ window.NA_UI = { E: E, BS: BS, IS: IS, toast: toast, nick: nick, wa: wa, page: p
 // Araçlar sayfası: kartlar gruplara ayrılır; kullanılmayan kartlar "✏️ Kartları düzenle" ile gizlenebilir
 const HK = "na_araclar_gizli";
 const GROUPS = [
-  ["🛡️ Nöbet", ["gorev", "devriye", "defter", "sesnot", "ziyaret", "devir", "fener", "gece", "hava"]],
+  ["🛡️ Nöbet", ["gorev", "devriye", "defter", "sesnot", "ziyaret", "devir", "fener", "gece", "hava", "pusula"]],
+  ["🕌 İbadet", ["ezan", "dini"]],
   ["📒 Kayıt ve belgeler", ["tutanak", "rapor", "belge", "yedek"]],
   ["💚 Sağlık ve gelişim", ["uyku", "su", "sinav"]],
   ["⚙️ Ayarlar", ["sessiz", "kilit"]]
