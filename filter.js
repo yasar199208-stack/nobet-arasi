@@ -65,6 +65,7 @@ import("./nokta.js?v=1").catch(() => {});
 import("./rehber.js?v=1").catch(() => {});
 import("./tatbikat.js?v=1").catch(() => {});
 import("./uyanik.js?v=1").catch(() => {});
+import("./deprem.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
