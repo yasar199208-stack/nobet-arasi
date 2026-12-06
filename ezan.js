@@ -5,6 +5,8 @@
 // seçilmemişse sitedeki seslerden (SITE listesi) seçilen çalınır. Ezan okunurken üstteki kartta ⏹ (durdur) düğmesi çıkar.
 // Vakitler Diyanet yöntemiyle telefonda hesaplanır (imsak 18°, yatsı 17°, Diyanet temkinleri); resmi takvimle en fazla 1-2 dk fark olabilir.
 // Konum yalnızca bu telefonda saklanır. Şehir aramada yalnızca yazdığın isim Open-Meteo'ya gider.
+// 🌙 Dini günler: Diyanet takvimindeki kandiller, bayramlar ve önemli günler; bir gün önce ve o gün uygulamada hatırlatılır.
+// 🕋 Kıble yönü için Pusula'ya geçilir (pusula.js aynı konumu kullanır).
 const KEY = "na_ezan_v1", FK = "na_ezan_son";
 const V = [
   { k: "f", n: "İmsak", ic: "🌌", ezan: "Sabah ezanı" },
@@ -95,6 +97,9 @@ st.textContent =
   ".ez-row.now{box-shadow:inset 0 0 0 2px var(--lamp,#f0c24b);background:rgba(240,194,75,.12)}.ez-row.past{opacity:.55}" +
   ".ez-row i{font-style:normal;font-size:20px;width:28px;text-align:center}.ez-row b{flex:1;font-size:16px}.ez-row em{font-style:normal;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}" +
   ".ez-row button{flex:none;border:0;background:none;font-size:19px;padding:2px 4px;cursor:pointer;opacity:.9}" +
+  ".ez-dg{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;background:rgba(127,150,180,.1);margin-bottom:6px}.ez-dg i{font-style:normal;font-size:22px;width:30px;text-align:center}.ez-dg div{flex:1;min-width:0}.ez-dg b{display:block;font-size:15px}.ez-dg span{display:block;font-size:12.5px;color:var(--mute,#8da0b6)}.ez-dg em{flex:none;font-style:normal;font-size:13px;font-weight:800;color:var(--lamp,#f0c24b);text-align:right}" +
+  ".ez-dg.soon{background:linear-gradient(135deg,rgba(124,93,250,.22),rgba(20,128,107,.14));box-shadow:inset 0 0 0 1.5px rgba(160,130,255,.5)}" +
+  ".ez-kb{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border-radius:16px;border:1px solid rgba(18,161,90,.45);background:linear-gradient(135deg,rgba(18,161,90,.2),rgba(18,161,90,.06));color:inherit;font-size:15.5px;font-weight:700;text-align:left;cursor:pointer}.ez-kb small{display:block;font-weight:500;font-size:12.5px;color:var(--mute,#8da0b6)}" +
   ".ez-wk{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}.ez-wk th,.ez-wk td{padding:6px 2px;text-align:center;border-bottom:1px solid rgba(127,150,180,.18)}.ez-wk th{font-size:12px;color:var(--mute,#8da0b6)}.ez-wk tr.td td{font-weight:800;color:var(--lamp,#f0c24b)}";
 document.head.appendChild(st);
 
@@ -233,9 +238,51 @@ function check() {
     sv(FK, done);
   }
 }
+// ---- 🌙 Dini günler (Diyanet İşleri Başkanlığı 2026-2027 dini günler takvimi) ----
+// [tarih, ad, simge, gece mi (kandil gecesi o günün akşamıdır)]
+const DINI = [
+  ["2026-12-10", "Üç Ayların Başlangıcı ve Regaip Kandili", "🌙", 1],
+  ["2027-01-04", "Miraç Kandili", "🌙", 1],
+  ["2027-01-22", "Berat Kandili", "🌙", 1],
+  ["2027-02-08", "Ramazan başlangıcı (ilk oruç)", "🌙", 0],
+  ["2027-03-05", "Kadir Gecesi", "✨", 1],
+  ["2027-03-08", "Ramazan Bayramı arefesi", "🕌", 0],
+  ["2027-03-09", "Ramazan Bayramı (3 gün)", "🎉", 0],
+  ["2027-05-15", "Kurban Bayramı arefesi", "🕌", 0],
+  ["2027-05-16", "Kurban Bayramı (4 gün)", "🐑", 0],
+  ["2027-06-06", "Hicri Yılbaşı", "📅", 0],
+  ["2027-06-15", "Aşure Günü", "🥣", 0],
+  ["2027-08-13", "Mevlid Kandili", "🌙", 1],
+  ["2027-12-02", "Regaip Kandili", "🌙", 1],
+  ["2027-12-24", "Miraç Kandili", "🌙", 1]
+];
+const AY = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const GUN = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const dDate = (s) => { const p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2], 12); };
+const daysTo = (s) => { const t = new Date(); t.setHours(12, 0, 0, 0); return Math.round((dDate(s) - t) / 86400000); };
+function upcoming(n) { return DINI.filter((x) => daysTo(x[0]) >= 0).slice(0, n || 99); }
+function whenTxt(x) { const d = daysTo(x[0]); return d === 0 ? (x[3] ? "Bu gece" : "Bugün") : d === 1 ? (x[3] ? "Yarın akşam" : "Yarın") : d + " gün kaldı"; }
+const dayTxt = (x) => { const d = dDate(x[0]); return d.getDate() + " " + AY[d.getMonth()] + " " + d.getFullYear() + " " + GUN[d.getDay()]; };
+// Hatırlatma: ezan bildirimi açıksa (ya da ayrıca açıldıysa), bir gün önce ve o gün sabah 8'den sonra bir kez
+function dgOn(c) { return c.dg == null ? !!c.on : !!c.dg; }
+function checkDini() {
+  const c = cfg(); if (!dgOn(c) || new Date().getHours() < 8) return;
+  const done = ld("na_ezan_dini", {}), key = new Date().toDateString();
+  upcoming(2).forEach((x) => {
+    const d = daysTo(x[0]); if (d > 1) return;
+    const id = x[0] + "|" + d; if (done[id]) return;
+    done[id] = key;
+    const msg = d === 0 ? (x[3] ? "Hayırlı kandiller 🤲" : /Bayram/.test(x[1]) && !/arefe/.test(x[1]) ? "Bayramınız mübarek olsun 🤲" : "Hayırlı günler") : dayTxt(x);
+    banner(x[2], whenTxt(x) + ": " + x[1], msg);
+    if (c.snd) chime();
+  });
+  sv("na_ezan_dini", done);
+}
 setInterval(check, 15000);
 setTimeout(check, 3000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+setInterval(checkDini, 60000);
+setTimeout(checkDini, 6000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { check(); checkDini(); } });
 
 // ---- Sayfa ----
 let pg = null;
@@ -318,6 +365,25 @@ function openEzan() {
     };
     draw(); tk = setInterval(draw, 20000);
 
+    // 🕋 Kıble yönü: Pusula'yı kıble modunda aç
+    const kb = E("button"); kb.type = "button"; kb.className = "ez-kb";
+    const kbt = E("div"); kbt.appendChild(document.createTextNode("🕋 Kıble yönünü bul")); kbt.appendChild(E("small", "", "Pusula açılır, kıbleye kaç derece dönmen gerektiğini gösterir"));
+    kb.appendChild(kbt);
+    kb.onclick = () => {
+      const c3 = cfg(); if (!c3.loc && p) { c3.loc = p; setCfg(c3); }
+      try { localStorage.setItem("na_pusula_mod", "k"); } catch (e) {}
+      const t = (window.NA_TOOLS || []).find((x) => x.id === "pusula");
+      if (!t) { toast("Pusula bulunamadı."); return; }
+      t.open();
+    };
+    b.appendChild(kb);
+
+    // 🌙 Dini günler
+    b.appendChild(E("div", "", "🌙 Dini günler ve kandiller")).className = "na-h";
+    upcoming(4).forEach((x) => b.appendChild(dgRow(E, x)));
+    const all = E("button", BS + ";width:100%", "Tümünü gör"); all.type = "button"; all.onclick = () => openDini();
+    b.appendChild(all);
+
     // Ayarlar
     b.appendChild(E("div", "", "Bildirim ayarları")).className = "na-h";
     const sc = E("div"); sc.className = "na-card"; b.appendChild(sc);
@@ -398,6 +464,11 @@ function openEzan() {
       sbox.appendChild(nt2);
     };
     drawSnd();
+    const row3 = E("div"); row3.className = "na-row"; row3.style.cssText = "justify-content:space-between;margin-top:16px";
+    const l3 = E("div"); l3.appendChild(E("b", "display:block;font-size:15px", "🌙 Kandil ve bayram hatırlatması")); l3.appendChild(E("span", "font-size:13px;color:var(--mute,#8da0b6)", "Bir gün önce ve o gün uygulamada hatırlatır"));
+    row3.appendChild(l3);
+    row3.appendChild(U.sw(dgOn(c), (on) => { const c3 = cfg(); c3.dg = on; setCfg(c3); toast(on ? "🌙 Hatırlatma açıldı" : "Hatırlatma kapatıldı"); }));
+    sc.appendChild(row3);
     const tb = E("button", BS + ";width:100%;margin-top:14px", "▶ Uyarıyı dene"); tb.type = "button";
     tb.onclick = () => { const nx = nextV(p, new Date()); if (nx) alertV(nx.v, nx.at, 0, cfg(), p); };
     sc.appendChild(tb);
@@ -420,6 +491,40 @@ function openEzan() {
   show();
 }
 
+function dgRow(E, x) {
+  const d = daysTo(x[0]);
+  const r = E("div"); r.className = "ez-dg" + (d <= 7 ? " soon" : "");
+  r.appendChild(E("i", "", x[2]));
+  const t = E("div"); t.appendChild(E("b", "", x[1])); t.appendChild(E("span", "", dayTxt(x) + (x[3] ? " · akşam" : ""))); r.appendChild(t);
+  r.appendChild(E("em", "", whenTxt(x)));
+  return r;
+}
+// 🌙 Dini günler sayfası
+let dpg = null;
+function openDini() {
+  const U = window.NA_UI;
+  if (!U || dpg) return;
+  const { E } = U;
+  dpg = U.page("🌙 Dini günler", () => { dpg = null; });
+  const b = dpg.body;
+  const list = upcoming();
+  const nx = list[0];
+  if (nx) {
+    const big = E("div"); big.className = "ez-big";
+    big.appendChild(E("small", "", "Sıradaki"));
+    big.appendChild(E("b", "font-size:24px", nx[2] + " " + nx[1]));
+    big.appendChild(E("span", "", whenTxt(nx) + " · " + dayTxt(nx)));
+    b.appendChild(big);
+  }
+  list.forEach((x) => b.appendChild(dgRow(E, x)));
+  if (!list.length) b.appendChild(E("p", "", "Takvimdeki günler geçti. Uygulama güncellenince yeni yılın günleri eklenecek.")).className = "na-mute";
+  const nt = E("p", "margin-top:12px"); nt.className = "na-mute";
+  nt.textContent = "Tarihler Diyanet İşleri Başkanlığının dini günler takvimine göredir. Kandil gecesi, yazan günün akşamıdır. Hatırlatmayı 🕌 Ezan vakitleri → Bildirim ayarları'ndan açıp kapatabilirsin.";
+  b.appendChild(nt);
+}
+
 window.NA_TOOLS = window.NA_TOOLS || [];
+window.NA_TOOLS.push({ id: "dini", o: 4.8, ic: "🌙", n: "Dini günler", d: "Kandiller, bayramlar, önemli günler", open: openDini,
+  status: () => { const x = upcoming(1)[0]; return x ? x[1].replace(/ \(.*\)/, "") + " · " + whenTxt(x).toLocaleLowerCase("tr") : ""; } });
 window.NA_TOOLS.push({ id: "ezan", o: 4.7, ic: "🕌", n: "Ezan vakitleri", d: "Vakitler ve ezan bildirimi", open: openEzan,
   status: () => { const c = cfg(), p = place(c); if (!p) return ""; const nx = nextV(p, new Date()); return nx ? (c.on ? "🔔 " : "") + nx.v.n + " " + hm(nx.at) + " (" + left(nx.at - new Date()) + ")" : ""; } });
