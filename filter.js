@@ -53,6 +53,7 @@ import("./menustil.js?v=1").catch(() => {});
 import("./gorunum.js?v=2").catch(() => {});
 import("./pusula.js?v=2").catch(() => {});
 import("./ezan.js?v=4").catch(() => {});
+import("./kayip.js?v=1").catch(() => {});
 
 // Küfür filtresi: uygunsuz ifade içeren mesaj gönderilmeden önce engellenir.
 const $ = (i) => document.getElementById(i);
