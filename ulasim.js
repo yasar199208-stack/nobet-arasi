@@ -1,5 +1,6 @@
 // 🚌 Ulaşım: nöbetten eve dönüş. Son otobüse geri sayım, renkli hat kartları, eve yol tarifi, BursaKart Mobil kısayolu,
 // "aynı yöne giden var mı?" sorusu, taksi ve 🏠 Eve vardım takibi.
+// 🚏 Duraklarım: kaydedilen duraklar Yandex Haritalar'da açılır; o durağa yaklaşan otobüsler ve geliş süreleri görünür.
 // Otobüslerin canlı yeri ve saatleri BURULAŞ'ın sisteminde; açık verisi olmadığı için sefer saatlerini kullanıcı kendisi yazar.
 // Çıkış saati 🗓️ Vardiyam takviminden okunur: nöbet bitmeden 45 dakika önce ekranın sağ altında "🚌 Son otobüse …" rozeti belirir.
 // Eve vardım takibi: süre dolunca telefon öter; 1 dakikada "Vardım" denmezse açık sohbete ve seçilen kişiye (WhatsApp) konumlu haber gider.
@@ -14,7 +15,7 @@ const ymd = (d) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.get
 const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? p2(h) + ":" : "") + p2(Math.floor((s % 3600) / 60)) + ":" + p2(s % 60); };
 const COLS = [["#534AB7", "#26215C", "#CECBF6"], ["#D85A30", "#4A1B0C", "#F5C4B3"], ["#378ADD", "#042C53", "#B5D4F4"], ["#1D9E75", "#04342C", "#9FE1CB"], ["#D4537E", "#4B1528", "#F4C0D1"], ["#BA7517", "#412402", "#FAC775"]];
 const $ = (i) => document.getElementById(i);
-function data() { const d = ld(K, {}); if (!Array.isArray(d.hat)) d.hat = []; if (!d.ev) d.ev = ""; if (!d.kisi) d.kisi = { n: "", p: "" }; return d; }
+function data() { const d = ld(K, {}); if (!Array.isArray(d.hat)) d.hat = []; if (!d.ev) d.ev = ""; if (!d.kisi) d.kisi = { n: "", p: "" }; if (!Array.isArray(d.durak)) d.durak = []; return d; }
 
 const st = document.createElement("style");
 st.textContent =
@@ -48,7 +49,12 @@ st.textContent =
   ".ul-al{position:fixed;inset:0;z-index:2147482050;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:rgba(10,40,20,.97);color:#fff}" +
   ".ul-al i{font-style:normal;font-size:60px}.ul-al h2{margin:0;font-size:28px}.ul-al p{margin:0;font-size:16px;line-height:1.5;max-width:340px}" +
   ".ul-al button{width:100%;max-width:340px;border:0;border-radius:16px;padding:16px;font-size:18px;font-weight:900;font-family:inherit}" +
-  ".ul-lab{font-size:14px;font-weight:700;margin:14px 0 6px}";
+  ".ul-lab{font-size:14px;font-weight:700;margin:14px 0 6px}" +
+  ".ul-dk{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:16px;padding:13px 12px;margin-bottom:8px;color:#fff;font-family:inherit;text-align:left;background:linear-gradient(135deg,#185FA5,#0C447C);box-shadow:0 8px 20px -10px rgba(55,138,221,.8)}" +
+  ".ul-dk i{font-style:normal;flex:none;width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:24px}" +
+  ".ul-dk div{flex:1;min-width:0}.ul-dk b{display:block;font-size:16px}.ul-dk span{display:block;font-size:12.5px;color:#B5D4F4;margin-top:2px}" +
+  ".ul-dk em{font-style:normal;flex:none;font-size:12.5px;font-weight:800;background:#fff;color:#0C447C;border-radius:10px;padding:7px 9px}" +
+  ".ul-dk .ed{flex:none;border:0;background:none;color:#fff;font-size:18px;padding:4px;opacity:.8}";
 document.head.appendChild(st);
 
 // ---- Vardiya takviminden bugünkü / sıradaki nöbetin bitişi ----
@@ -244,6 +250,27 @@ function draw() {
     });
     const ad = E("button", BS + ";width:100%", "➕ Hat ekle"); ad.type = "button"; ad.onclick = () => editHat(null); b.appendChild(ad);
   }
+  // 2b) Duraklarım (Yandex Haritalar'da yaklaşan otobüsler)
+  b.appendChild(E("div", "", "🚏 Duraklarım · yaklaşan otobüsler")).className = "ul-lab";
+  if (!d.durak.length) {
+    const inv = E("div"); inv.className = "ul-inv"; inv.style.borderColor = "rgba(55,138,221,.6)"; inv.style.background = "rgba(55,138,221,.07)";
+    inv.appendChild(E("i", "", "🚏")); inv.appendChild(E("b", "", "Durağını ekle"));
+    inv.appendChild(E("div", "font-size:13.5px;color:var(--mute,#8da0b6);margin-bottom:12px", "Nöbet yerindeki ve evindeki durağı bir kere kaydet; tek dokunuşla o durağa gelecek otobüsleri ve kaç dakika kaldığını gör."));
+    const ad = E("button", BS + ";padding:12px 18px!important;font-weight:800!important", "➕ Durak ekle"); ad.type = "button"; ad.className = "na-pri"; ad.onclick = () => editDurak(null);
+    inv.appendChild(ad); b.appendChild(inv);
+  } else {
+    d.durak.forEach((k, i) => {
+      const x = E("div"); x.className = "ul-dk"; x.setAttribute("role", "button"); x.tabIndex = 0;
+      x.appendChild(E("i", "", k.ic || "🚏"));
+      const w = E("div"); w.appendChild(E("b", "", k.ad)); w.appendChild(E("span", "", k.not || "Dokun: yaklaşan otobüsleri gör")); x.appendChild(w);
+      x.appendChild(E("em", "", "Gelenler ›"));
+      const ed = E("button", "", "✏️"); ed.type = "button"; ed.className = "ed"; ed.setAttribute("aria-label", "Durağı düzenle");
+      ed.onclick = (e) => { e.stopPropagation(); editDurak(i); }; x.appendChild(ed);
+      x.onclick = () => openDurak(k);
+      b.appendChild(x);
+    });
+    if (d.durak.length < 6) { const ad = E("button", BS + ";width:100%", "➕ Durak ekle"); ad.type = "button"; ad.onclick = () => editDurak(null); b.appendChild(ad); }
+  }
   // 3) Kısayollar
   b.appendChild(E("div", "", "🧭 Eve dönüş")).className = "ul-lab";
   const big = (ic, t, s, fn) => { const x = E("button"); x.type = "button"; x.className = "ul-big"; x.appendChild(E("i", "", ic)); const w = E("div"); w.appendChild(E("b", "", t)); w.appendChild(E("span", "", s)); x.appendChild(w); x.onclick = fn; b.appendChild(x); };
@@ -281,6 +308,47 @@ function drawTakip(b, T) {
     if (left <= 0 && !X.asked) ask();
   };
   tick(); tk = setInterval(tick, 1000);
+}
+// ---- Duraklar ----
+const YX = /^https:\/\/([a-z0-9-]+\.)*yandex\.(com\.tr|com|ru|tr)\/(maps|harita)\b/i;
+function cleanUrl(t) { const m = String(t || "").match(/https:\/\/[^\s"'<>]+/); return m ? m[0] : ""; }
+function searchUrl(q) { return "https://yandex.com.tr/harita/11504/bursa/?text=" + encodeURIComponent(q + " durak"); }
+function openDurak(k) {
+  const u = k.url && YX.test(k.url) ? k.url : searchUrl(k.ad);
+  window.open(u, "_blank", "noopener");
+}
+function editDurak(i) {
+  const U = window.NA_UI, { E, BS, IS, toast } = U, d = data(), k = i != null ? Object.assign({}, d.durak[i]) : { ad: "", url: "", not: "", ic: "🚏" };
+  const P = U.page(i != null ? "✏️ " + k.ad : "➕ Durak ekle"), b = P.body;
+  const lab = (t) => b.appendChild(E("div", "", t)).className = "ul-lab";
+  lab("Durağın adı *"); const ad = E("input", IS); ad.placeholder = "Buttim İstasyonu, Görükle Kampüs…"; ad.maxLength = 40; ad.value = k.ad; b.appendChild(ad);
+  lab("Simge"); const ic = E("div"); ic.className = "na-chips"; b.appendChild(ic);
+  const drawI = () => { ic.textContent = ""; [["🚏", "Durak"], ["🛡️", "Nöbet yeri"], ["🏠", "Ev"], ["🚇", "İstasyon"]].forEach((o) => { const c = E("button", "", o[0] + " " + o[1]); c.type = "button"; c.className = "na-chip"; if (k.ic === o[0]) { c.style.borderColor = "var(--lamp,#f0c24b)"; c.style.fontWeight = "800"; } c.onclick = () => { k.ic = o[0]; drawI(); }; ic.appendChild(c); }); };
+  drawI();
+  lab("Not (isteğe bağlı)"); const nt = E("input", IS); nt.placeholder = "Eve dönüş · 1/K ve 38 geçiyor"; nt.maxLength = 40; nt.value = k.not || ""; b.appendChild(nt);
+  lab("Yandex Haritalar bağlantısı");
+  const st1 = E("div", "font-size:13.5px;line-height:1.6;padding:10px 12px;border-radius:12px;background:rgba(127,150,180,.1)");
+  st1.textContent = "1) Aşağıdaki \"🔎 Yandex'te bul\" düğmesine bas. 2) Açılan haritada durağına dokun; yaklaşan otobüsler çıkar. 3) Paylaş düğmesiyle bağlantıyı kopyala, buraya yapıştır. Bağlantı eklemezsen durak adıyla arama açılır.";
+  b.appendChild(st1);
+  const fb = E("button", BS + ";width:100%;margin-top:8px", "🔎 Yandex'te bul"); fb.type = "button";
+  fb.onclick = () => { if (!ad.value.trim()) { toast("Önce durağın adını yaz."); ad.focus(); return; } window.open(searchUrl(ad.value.trim()), "_blank", "noopener"); };
+  b.appendChild(fb);
+  const u = E("input", IS + ";margin-top:8px"); u.placeholder = "https://yandex.com.tr/harita/…"; u.maxLength = 400; u.value = k.url || ""; u.inputMode = "url"; b.appendChild(u);
+  const ok = E("button", BS + ";width:100%;margin-top:16px;padding:14px!important;font-weight:900!important", "💾 Kaydet"); ok.type = "button"; ok.className = "na-pri";
+  ok.onclick = () => {
+    if (!ad.value.trim()) { toast("Durağın adını yaz."); ad.focus(); return; }
+    const url = cleanUrl(u.value);
+    if (u.value.trim() && !YX.test(url)) { toast("Bu bir Yandex Haritalar bağlantısı değil. Boş bırakabilirsin."); u.focus(); return; }
+    const D = data(), rec = { ad: ad.value.trim().slice(0, 40), url: url, not: nt.value.trim().slice(0, 40), ic: k.ic || "🚏" };
+    if (i != null) D.durak[i] = rec; else D.durak.push(rec);
+    sv(K, D); P.close(false); toast("💾 Durak kaydedildi"); setTimeout(draw, 300);
+  };
+  b.appendChild(ok);
+  if (i != null) {
+    const del = E("button", BS + ";width:100%;margin-top:8px", "🗑️ Durağı sil"); del.type = "button";
+    del.onclick = () => { if (!confirm(k.ad + " silinsin mi?")) return; const D = data(); D.durak.splice(i, 1); sv(K, D); P.close(false); setTimeout(draw, 300); };
+    b.appendChild(del);
+  }
 }
 // ---- Düzenleme sayfaları ----
 function editHat(i) {
